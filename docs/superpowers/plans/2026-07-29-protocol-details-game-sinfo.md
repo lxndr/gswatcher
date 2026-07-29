@@ -28,8 +28,8 @@
 |---|---|
 | `src/core/game/game.vala` | `enhance_sinfo` coerces string → property type |
 | `src/core/game/game_test.vala` | Coercion tests |
-| `src/core/game/db.vala` | `warn_missing_generics` |
-| `src/core/game/db_test.vala` | Missing-generic warning test |
+| `src/core/game/game-db.vala` | `warn_missing_generics` |
+| `src/core/game/game-db_test.vala` | Missing-generic warning test |
 | `src/application.vala` | Call warn after protocols registered + GameDb loaded |
 | `src/core/protocol/query-lua-protocol.vala` | Single-arg `gsw.sinfo` |
 | `data/protocols/lib/globals.lua` | Lua annotations for single-arg `sinfo` |
@@ -195,7 +195,7 @@ Suggested message: `fix: coerce game [Info] strings onto typed ServerInfo proper
 
 - Modify: `data/games/generic-source.ini`
 - Modify: `data/games/generic-quake3.ini`
-- Test: `src/core/game/db_test.vala` (add resolve cases that load these INI strings)
+- Test: `src/core/game/game-db_test.vala` (add resolve cases that load these INI strings)
 
 **Interfaces:**
 
@@ -204,7 +204,7 @@ Suggested message: `fix: coerce game [Info] strings onto typed ServerInfo proper
 
 - [ ] **Step 1: Write failing resolve tests for Source and Quake3 baselines**
 
-Append to `src/core/game/db_test.vala`:
+Append to `src/core/game/game-db_test.vala`:
 
 ```vala
   Test.add_func ("/core/GameDb/resolve/source_generic_baseline", () => {
@@ -337,7 +337,7 @@ Suggested message: `feat: expand source and quake3 generic [Info] baselines`
 - Create: `data/games/generic-gamespy3.ini`
 - Create: `data/games/generic-gamespy4.ini`
 - Create: `data/games/generic-ase.ini`
-- Test: `src/core/game/db_test.vala` (one representative resolve test per family is enough: quake2, gamespy, ase)
+- Test: `src/core/game/game-db_test.vala` (one representative resolve test per family is enough: quake2, gamespy, ase)
 
 **Interfaces:**
 
@@ -475,8 +475,8 @@ Suggested message: `feat: add generic game baselines for quake2, gamespy*, ase`
 
 **Files:**
 
-- Modify: `src/core/game/db.vala`
-- Modify: `src/core/game/db_test.vala`
+- Modify: `src/core/game/game-db.vala`
+- Modify: `src/core/game/game-db_test.vala`
 - Modify: `src/application.vala` (after protocols are registered)
 
 **Interfaces:**
@@ -508,7 +508,7 @@ Expected: compile failure or FAIL until Step 3.
 
 - [ ] **Step 3: Implement `warn_missing_generics`**
 
-In `src/core/game/db.vala`:
+In `src/core/game/game-db.vala`:
 
 ```vala
   /**
