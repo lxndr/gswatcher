@@ -371,6 +371,132 @@ private = inf["g_needpass"]
     assert_true (sinfo.server_name_markup != null && sinfo.server_name_markup.length > 0);
   });
 
+  Test.add_func ("/core/GameDb/resolve/quake2_generic_baseline", () => {
+    var db = new GameDb ();
+    db.add_game (load_game ("""
+[Game]
+id = generic-quake2
+protocol = quake2
+port = 27910
+
+[Info]
+server-name = inf["server_name"]
+game-name = inf["gamename"]
+game-mode = inf["g_gametype"]
+game-version = inf["game_version"]
+map = inf["mapname"]
+num-players = inf["num_players"]
+max-players = inf["max_players"]
+private = inf["g_needpass"]
+"""));
+    db.finish_loading ();
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["server_name"] = "Q2 Test Server";
+    details["gamename"] = "baseq2";
+    details["g_gametype"] = "ffa";
+    details["game_version"] = "3.20";
+    details["mapname"] = "q2dm1";
+    details["num_players"] = "3";
+    details["max_players"] = "16";
+    details["g_needpass"] = "0";
+
+    assert_true (db.resolve ("quake2", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-quake2");
+    assert_cmpstr (sinfo.server_name, EQ, "Q2 Test Server");
+    assert_cmpstr (sinfo.game_name, EQ, "baseq2");
+    assert_cmpstr (sinfo.map, EQ, "q2dm1");
+    assert_cmpint (sinfo.num_players, EQ, 3);
+    assert_cmpint (sinfo.max_players, EQ, 16);
+    assert_false (sinfo.@private);
+  });
+
+  Test.add_func ("/core/GameDb/resolve/gamespy_generic_baseline", () => {
+    var db = new GameDb ();
+    db.add_game (load_game ("""
+[Game]
+id = generic-gamespy
+protocol = gamespy
+port = 7777
+
+[Info]
+server-name = inf["hostname"]
+num-players = inf["numplayers"]
+max-players = inf["maxplayers"]
+map = inf["map"]
+game-name = inf["game_name"]
+game-version = inf["game_version"]
+game-mode = inf["game_mode"]
+private = inf["password"]
+secure = inf["sv_punkbuster"]
+"""));
+    db.finish_loading ();
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["hostname"] = "UT Server";
+    details["numplayers"] = "4";
+    details["maxplayers"] = "16";
+    details["map"] = "Facing Worlds";
+    details["game_name"] = "ut";
+    details["game_version"] = "436";
+    details["game_mode"] = "0";
+    details["password"] = "1";
+    details["sv_punkbuster"] = "0";
+
+    assert_true (db.resolve ("gamespy", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-gamespy");
+    assert_cmpstr (sinfo.server_name, EQ, "UT Server");
+    assert_cmpstr (sinfo.game_name, EQ, "ut");
+    assert_cmpstr (sinfo.map, EQ, "Facing Worlds");
+    assert_cmpint (sinfo.num_players, EQ, 4);
+    assert_cmpint (sinfo.max_players, EQ, 16);
+    assert_true (sinfo.@private);
+    assert_false (sinfo.secure);
+  });
+
+  Test.add_func ("/core/GameDb/resolve/ase_generic_baseline", () => {
+    var db = new GameDb ();
+    db.add_game (load_game ("""
+[Game]
+id = generic-ase
+protocol = ase
+port = 22003
+
+[Info]
+game-name = inf["game_name"]
+game-version = inf["version"]
+game-mode = inf["game_type"]
+server-name = inf["server_name"]
+map = inf["map"]
+num-players = inf["num_players"]
+max-players = inf["max_players"]
+private = inf["private"]
+"""));
+    db.finish_loading ();
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["game_name"] = "mta";
+    details["version"] = "1.5.8";
+    details["game_type"] = "mta";
+    details["server_name"] = "MTA Test";
+    details["map"] = "San Fierro";
+    details["num_players"] = "12";
+    details["max_players"] = "32";
+    details["private"] = "0";
+
+    assert_true (db.resolve ("ase", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-ase");
+    assert_cmpstr (sinfo.game_name, EQ, "mta");
+    assert_cmpstr (sinfo.server_name, EQ, "MTA Test");
+    assert_cmpstr (sinfo.map, EQ, "San Fierro");
+    assert_cmpint (sinfo.num_players, EQ, 12);
+    assert_cmpint (sinfo.max_players, EQ, 32);
+    assert_false (sinfo.@private);
+  });
+
   Test.add_func ("/core/GameDb/get_feature_protocol/generic_fallback", () => {
     var db = new GameDb ();
 
