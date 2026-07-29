@@ -201,6 +201,69 @@ public static int main (string[] args) {
     assert_cmpstr (sinfo.game_id, EQ, "cs2");
   });
 
+  Test.add_func ("/core/Game/enhance_sinfo()/int_property", () => {
+    var game = new Game ("example", "source");
+    add_inf_rule (game, "num-players", "inf[\"num_players\"]");
+    add_inf_rule (game, "max-players", "inf[\"max_players\"]");
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["num_players"] = "5";
+    details["max_players"] = "16";
+
+    game.enhance_sinfo (sinfo, details);
+
+    assert_cmpint (sinfo.num_players, EQ, 5);
+    assert_cmpint (sinfo.max_players, EQ, 16);
+  });
+
+  Test.add_func ("/core/Game/enhance_sinfo()/bool_property_truthy", () => {
+    var game = new Game ("example", "source");
+    add_inf_rule (game, "private", "inf[\"visibility\"]");
+    add_inf_rule (game, "secure", "inf[\"vac\"]");
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["visibility"] = "1";
+    details["vac"] = "true";
+
+    game.enhance_sinfo (sinfo, details);
+
+    assert_true (sinfo.@private);
+    assert_true (sinfo.secure);
+  });
+
+  Test.add_func ("/core/Game/enhance_sinfo()/bool_property_falsey", () => {
+    var game = new Game ("example", "source");
+    add_inf_rule (game, "private", "inf[\"visibility\"]");
+
+    var sinfo = new ServerInfo () {
+      @private = true,
+    };
+    var details = new ServerDetails ();
+    details["visibility"] = "0";
+
+    game.enhance_sinfo (sinfo, details);
+
+    assert_false (sinfo.@private);
+  });
+
+  Test.add_func ("/core/Game/enhance_sinfo()/invalid_int_leaves_property", () => {
+    var game = new Game ("example", "source");
+    add_inf_rule (game, "num-players", "inf[\"num_players\"]");
+
+    var sinfo = new ServerInfo () {
+      num_players = 3,
+    };
+    var details = new ServerDetails ();
+    details["num_players"] = "nope";
+
+    Test.expect_message (null, LEVEL_WARNING, "*failed to set*num-players*");
+    game.enhance_sinfo (sinfo, details);
+
+    assert_cmpint (sinfo.num_players, EQ, 3);
+  });
+
   Test.run ();
   return 0;
 }
