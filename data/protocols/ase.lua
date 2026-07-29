@@ -25,18 +25,6 @@ protocol = {
   transport = "udp",
 }
 
----@type Dictionary
-local info_map = {
-  game_name    = "game",
-  game_version = "version",
-  game_mode    = "game_type",
-  server_name  = "name",
-  map          = "map",
-  num_players  = "num_players",
-  max_players  = "max_players",
-  private      = "private",
-}
-
 function query()
   gsw.send("s")
 end
@@ -138,18 +126,6 @@ local function get_pfields(players)
   return pfields
 end
 
----@param details Dictionary
----@return Dictionary
-local function normalize_server_info(details)
-  local info = {}
-
-  for k, v in pairs(info_map) do
-    info[k] = details[v]
-  end
-
-  return info
-end
-
 ---@param data Buffer
 function process(data)
   local r = DataReader(data)
@@ -162,10 +138,9 @@ function process(data)
   local general_info = read_general_info(r)
   local values = read_key_values(r)
   local details = concat_tables(general_info, values)
-  local inf = normalize_server_info(general_info)
   local players = read_player_list(r)
   local pfields = get_pfields(players)
 
-  gsw.sinfo(details, inf)
+  gsw.sinfo(details)
   gsw.plist(pfields, players)
 end

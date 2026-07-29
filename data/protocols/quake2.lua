@@ -16,7 +16,6 @@
 
 ---@meta
 
-local to_boolean = require("lib/to_boolean")
 local DataReader = require("lib/DataReader")
 local DataWriter = require("lib/DataWriter")
 
@@ -51,19 +50,6 @@ function query()
   w:i32le(-1)
   w:string("status")
   gsw.send(w.buf)
-end
-
-local function normalize_server_info(details, plist)
-  return {
-    server_name = details.hostname or details.sv_hostname,
-    game_name = details.gamename,
-    game_mode = details.g_gametype,
-    game_version = details.version or details.shortversion,
-    map = details.mapname,
-    num_players = #plist,
-    max_players = tonumber(details.maxclients or details.sv_maxclients),
-    private = to_boolean(details.g_needpass),
-  }
 end
 
 ---@param data string
@@ -129,9 +115,12 @@ local function process_response(data, header, signature)
     table.insert(players, parse_player(parts[idx]))
   end
 
-  local inf = normalize_server_info(details, players)
+  details.num_players = tostring(#players)
+  details.max_players = details.maxclients or details.sv_maxclients
+  details.server_name = details.hostname or details.sv_hostname
+  details.game_version = details.version or details.shortversion
 
-  gsw.sinfo(details, inf)
+  gsw.sinfo(details)
   gsw.plist(pfields, players)
 end
 

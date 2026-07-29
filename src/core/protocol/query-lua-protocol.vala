@@ -27,13 +27,11 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
   private static int lua_sinfo (LuaEx vm) {
     var proto = (QueryLuaProtocol) LuaProtocol.get_this_pointer (vm);
     vm.check_type (1, Lua.Type.TABLE);
-    vm.check_type (2, Lua.Type.TABLE);
 
     var details = new ServerDetails ();
     vm.extract_object_to_map (1, details);
 
     var sinfo = new ServerInfo ();
-    vm.extract_object_to_gobject (2, sinfo);
 
     proto.enqueue_callback (() => proto.sinfo_update (details, sinfo));
     return 0;

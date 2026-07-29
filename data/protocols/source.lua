@@ -67,20 +67,6 @@ local RequestPacketType = {
   PLAYER_LIST = "U", -- 0x55
 }
 
----@type Dictionary
-local info_map = {
-  game_name    = "game",
-  game_version = "version",
-  server_name  = "name",
-  server_type  = "server_type",
-  server_os    = "environment",
-  map          = "map",
-  num_players  = "num_players",
-  max_players  = "max_players",
-  private      = "visibility",
-  secure       = "vac",
-}
-
 ---@type table<string, integer>
 local known_app_ids = {
   source_sdk_base_2006 = 215,
@@ -254,18 +240,6 @@ local function read_server_info(r)
   return inf
 end
 
----@param details Dictionary
----@return ServerInfo
-local function normalize_server_info(details)
-  local info = {}
-
-  for k, v in pairs(info_map) do
-    info[k] = details[v]
-  end
-
-  return info
-end
-
 ---@param inf Dictionary
 ---@return PlayerField[]
 local function create_player_fields(inf)
@@ -344,15 +318,13 @@ local function read_payload(r)
     I = function ()
       got_challenge = -1
       got_server_info = read_server_info(r)
-      local normalized_server_info = normalize_server_info(got_server_info)
-      gsw.sinfo(got_server_info, normalized_server_info)
+      gsw.sinfo(got_server_info)
     end,
     m = function ()
       got_challenge = -1
       got_server_info = read_server_info_gold(r)
       is_gold_source = true
-      local normalized_server_info = normalize_server_info(got_server_info)
-      gsw.sinfo(got_server_info, normalized_server_info)
+      gsw.sinfo(got_server_info)
     end,
     D = function ()
       got_challenge = -1

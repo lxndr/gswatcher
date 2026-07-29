@@ -69,10 +69,10 @@ function process(data)
 
   switch (response_type) {
     [0] = function()
-      local details, sinfo, pfields, plist = gamespy.parse_v3_stats_response(r, response, response_id)
+      local details, pfields, plist = gamespy.parse_v3_stats_response(r, response, response_id)
 
       if details ~= nil then
-        gsw.sinfo(details, sinfo)
+        gsw.sinfo(details)
         gsw.plist(pfields, plist)
       end
     end,

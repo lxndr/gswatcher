@@ -125,8 +125,8 @@ function process(data)
 
   local details = parse_server_info(r, delimiter)
   local pfields, players = parse_player_list(r, delimiter)
-  local inf = gamespy.extract_server_info(details)
 
-  gsw.sinfo(details, inf)
+  gamespy.enrich_details(details)
+  gsw.sinfo(details)
   gsw.plist(pfields, players)
 end
