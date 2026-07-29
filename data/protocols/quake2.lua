@@ -116,9 +116,6 @@ local function process_response(data, header, signature)
   end
 
   details.num_players = tostring(#players)
-  details.max_players = details.maxclients or details.sv_maxclients
-  details.server_name = details.hostname or details.sv_hostname
-  details.game_version = details.version or details.shortversion
 
   gsw.sinfo(details)
   gsw.plist(pfields, players)

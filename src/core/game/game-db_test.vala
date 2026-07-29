@@ -354,11 +354,11 @@ port = 27960
 [Info]
 game-name = inf["gamename"]
 game-mode = inf["g_gametype"]
-game-version = inf["version"]
+game-version = coalesce(inf["version"], inf["shortversion"])
 server-name-markup = toMarkup(inf["sv_hostname"], "quake-color-code")
 map = inf["mapname"]
 num-players = inf["num_players"]
-max-players = inf["max_players"]
+max-players = coalesce(inf["sv_maxclients"], inf["maxclients"])
 private = inf["g_needpass"]
 """));
     db.finish_loading ();
@@ -371,7 +371,7 @@ private = inf["g_needpass"]
     details["sv_hostname"] = "^1Red ^7Server";
     details["mapname"] = "q3dm17";
     details["num_players"] = "2";
-    details["max_players"] = "16";
+    details["sv_maxclients"] = "16";
     details["g_needpass"] = "0";
 
     assert_true (db.resolve ("quake3", sinfo, details));
@@ -393,26 +393,26 @@ protocol = quake2
 port = 27910
 
 [Info]
-server-name = inf["server_name"]
+server-name = coalesce(inf["hostname"], inf["sv_hostname"])
 game-name = inf["gamename"]
 game-mode = inf["g_gametype"]
-game-version = inf["game_version"]
+game-version = coalesce(inf["version"], inf["shortversion"])
 map = inf["mapname"]
 num-players = inf["num_players"]
-max-players = inf["max_players"]
+max-players = coalesce(inf["maxclients"], inf["sv_maxclients"])
 private = inf["g_needpass"]
 """));
     db.finish_loading ();
 
     var sinfo = new ServerInfo ();
     var details = new ServerDetails ();
-    details["server_name"] = "Q2 Test Server";
+    details["hostname"] = "Q2 Test Server";
     details["gamename"] = "baseq2";
     details["g_gametype"] = "ffa";
-    details["game_version"] = "3.20";
+    details["version"] = "3.20";
     details["mapname"] = "q2dm1";
     details["num_players"] = "3";
-    details["max_players"] = "16";
+    details["maxclients"] = "16";
     details["g_needpass"] = "0";
 
     assert_true (db.resolve ("quake2", sinfo, details));
@@ -437,10 +437,10 @@ port = 7777
 server-name = inf["hostname"]
 num-players = inf["numplayers"]
 max-players = inf["maxplayers"]
-map = inf["map"]
-game-name = inf["game_name"]
-game-version = inf["game_version"]
-game-mode = inf["game_mode"]
+map = coalesce(inf["mapname"], inf["maptitle"])
+game-name = coalesce(inf["gamename"], inf["game_id"])
+game-version = coalesce(inf["gamever"], inf["version"])
+game-mode = coalesce(inf["gametype"], inf["gamemode"])
 private = inf["password"]
 secure = inf["sv_punkbuster"]
 """));
@@ -451,10 +451,10 @@ secure = inf["sv_punkbuster"]
     details["hostname"] = "UT Server";
     details["numplayers"] = "4";
     details["maxplayers"] = "16";
-    details["map"] = "Facing Worlds";
-    details["game_name"] = "ut";
-    details["game_version"] = "436";
-    details["game_mode"] = "0";
+    details["mapname"] = "Facing Worlds";
+    details["gamename"] = "ut";
+    details["gamever"] = "436";
+    details["gametype"] = "0";
     details["password"] = "1";
     details["sv_punkbuster"] = "0";
 

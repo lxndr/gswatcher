@@ -58,7 +58,7 @@ inf.appid = 730
 inf.game = "Counter-Strike 2"
 ```
 
-These rules match against server response data to determine if a server belongs to this game. The `inf` prefix refers to **protocol-native details keys** in the query response map (and any derived keys the protocol adds to that same map).
+These rules match against server response data to determine if a server belongs to this game. The `inf` prefix refers to **protocol-native details keys** from the query response map. Protocols may add a small set of exception keys that are not on the wire as named fields but are still part of parsing that packet (today: Quake 2/3 `num_players` from the player-list length). Key fallbacks and display mapping belong in game definitions, not protocol scripts.
 
 ### Generic Game Definitions
 
@@ -126,7 +126,7 @@ Game definition files support expressions in the `[Info]` section and certain ot
 
 ### Value Access
 
-Access protocol-native details keys (and any derived keys the protocol adds to the details map) using the `inf` object:
+Access details keys using the `inf` object:
 
 ```
 inf["field_name"]
@@ -205,6 +205,21 @@ The `quake-color-code` transformation converts Quake-style color codes (using `^
 - `^8` - Orange
 
 This is useful for displaying server names or other text that contains color codes from games that use Quake-style coloring.
+
+#### coalesce() Function
+
+The `coalesce()` function returns the first argument that evaluates to a non-empty string. Missing map keys and empty strings are skipped.
+
+```
+server-name = coalesce(inf["hostname"], inf["sv_hostname"])
+map = coalesce(inf["mapname"], inf["maptitle"])
+```
+
+Syntax: `coalesce(expr1, expr2, ...)`
+- At least two arguments
+- Returns the first non-empty result, or an empty string if every argument is missing or empty
+
+Use this for protocol-native key fallbacks in `[Info]` instead of inventing unified keys in protocol scripts.
 
 ### Or Expression (used only for matching)
 

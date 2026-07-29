@@ -17,16 +17,6 @@
 local switch = require("lib/switch")
 local DataWriter = require("lib/DataWriter")
 
----@param d table Server variables (details)
----@return table
-local function enrich_details(d)
-  d.map = d.mapname or d.maptitle or d.map
-  d.game_name = d.gamename or d.game_id or d.game_name
-  d.game_version = d.gamever or d.version or d.game_version
-  d.game_mode = d.gametype or d.gamemode or d.game_mode
-  return d
-end
-
 ---@param r DataReader
 ---@return string[]
 local function read_string_list(r)
@@ -186,7 +176,6 @@ local function parse_v3_stats_response(r, response, response_id)
   response:add_packet(packet)
 
   if response:got_all_packets() then
-    enrich_details(response.details)
     return response.details, response.pfields, response.plist
   end
 
@@ -194,7 +183,6 @@ local function parse_v3_stats_response(r, response, response_id)
 end
 
 return {
-  enrich_details = enrich_details,
   read_string_list = read_string_list,
   create_challenge_request = create_challenge_request,
   create_stats_request = create_stats_request,

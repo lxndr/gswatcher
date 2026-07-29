@@ -58,7 +58,10 @@ Querier.on_plist_updated
 
 Details keys remain **protocol-native** (`name`, `hostname`, `sv_hostname`,
 `appid`, …). `[Match]` and `[Info]` already read `inf[...]` from details; that
-becomes the only path into `ServerInfo`.
+becomes the only path into `ServerInfo`. Key fallbacks use `coalesce()` in
+game definitions. Exception: a protocol may write packet-derived fields that
+are not named keys on the wire (e.g. Quake 2/3 `num_players` from player-list
+length) into the details map before `gsw.sinfo(map)`.
 
 ## API changes
 

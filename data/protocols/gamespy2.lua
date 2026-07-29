@@ -17,7 +17,6 @@
 local rand_integer = require("lib/rand_integer")
 local DataWriter = require("lib/DataWriter")
 local DataReader = require("lib/DataReader")
-local gamespy = require("lib/gamespy")
 
 ---@type ProtocolInfo
 protocol = {
@@ -126,7 +125,6 @@ function process(data)
   local details = parse_server_info(r, delimiter)
   local pfields, players = parse_player_list(r, delimiter)
 
-  gamespy.enrich_details(details)
   gsw.sinfo(details)
   gsw.plist(pfields, players)
 end
