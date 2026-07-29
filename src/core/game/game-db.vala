@@ -115,6 +115,19 @@ public class GameDb : Object {
   }
 
   /**
+   * Logs a warning for each query protocol id that has no generic definition.
+   * Packaging/dev gap only — does not affect resolve() behavior.
+   */
+  public void warn_missing_generics (Gee.Collection<string> query_protocol_ids) {
+    foreach (var protocol_id in query_protocol_ids) {
+      if (!generics.has_key (protocol_id)) {
+        log (Config.LOG_DOMAIN, LEVEL_WARNING,
+             "no generic game definition for query protocol '%s'", protocol_id);
+      }
+    }
+  }
+
+  /**
    * Identifies the game for the given server details and applies its
    * information to sinfo (generic layer first, then the specific game).
    * Returns false when nothing could be resolved.

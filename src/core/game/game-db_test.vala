@@ -98,6 +98,19 @@ public static int main (string[] args) {
     db.add_game (make_game ("another-generic", "source", true));
   });
 
+  Test.add_func ("/core/GameDb/warn_missing_generics", () => {
+    var db = new GameDb ();
+    db.add_game (make_game ("generic-source", "source", true));
+    db.finish_loading ();
+
+    var protocols = new Gee.ArrayList<string> ();
+    protocols.add ("source");
+    protocols.add ("quake3");
+
+    Test.expect_message (Config.LOG_DOMAIN, LEVEL_WARNING, "*no generic game definition for query protocol 'quake3'*");
+    db.warn_missing_generics (protocols);
+  });
+
   Test.add_func ("/core/GameDb/resolve/layering", () => {
     var db = new GameDb ();
 
