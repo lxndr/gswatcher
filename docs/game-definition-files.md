@@ -78,7 +78,7 @@ game-name = "Counter-Strike 2"
 game-mode = mapKeyword(inf["keywords"], ",", "Modes", "")
 ```
 
-Values in this section can be literal strings or expressions that transform server data. Each key maps to a `ServerInfo` property. Expression results are strings that are coerced to the property type (`string`, `int`, or `bool`). For booleans, truthy values are `1`, `true`, `yes`, and `on` (case-insensitive); any other value is false.
+Values in this section can be literal strings or expressions that transform server data. Each key maps to a `ServerInfo` property. Expression results are strings that are coerced to the property type (`string`, `int`, or `bool`). For booleans, truthy values are exactly `1`, `true`, `yes`, and `on` (case-sensitive); any other value is false.
 
 ### [Player] Section
 
