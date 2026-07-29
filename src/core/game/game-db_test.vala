@@ -278,6 +278,99 @@ inf.appid = 730
     assert_null (db.get_plist_fields (null));
   });
 
+  Test.add_func ("/core/GameDb/resolve/source_generic_baseline", () => {
+    var db = new GameDb ();
+    db.add_game (load_game ("""
+[Game]
+id = generic-source
+protocol = source
+port = 27015
+
+[Features]
+console = source-console
+
+[Info]
+game-name = inf["game"]
+game-version = inf["version"]
+server-name = inf["name"]
+server-type = inf["server_type"]
+server-os = inf["environment"]
+map = inf["map"]
+num-players = inf["num_players"]
+max-players = inf["max_players"]
+private = inf["visibility"]
+secure = inf["vac"]
+"""));
+    db.finish_loading ();
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["game"] = "Counter-Strike: Source";
+    details["version"] = "1.0.0.24";
+    details["name"] = "Test Server";
+    details["server_type"] = "d";
+    details["environment"] = "l";
+    details["map"] = "de_dust";
+    details["num_players"] = "5";
+    details["max_players"] = "16";
+    details["visibility"] = "0";
+    details["vac"] = "1";
+
+    assert_true (db.resolve ("source", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-source");
+    assert_cmpstr (sinfo.game_name, EQ, "Counter-Strike: Source");
+    assert_cmpstr (sinfo.game_version, EQ, "1.0.0.24");
+    assert_cmpstr (sinfo.server_name, EQ, "Test Server");
+    assert_cmpstr (sinfo.server_type, EQ, "d");
+    assert_cmpstr (sinfo.server_os, EQ, "l");
+    assert_cmpstr (sinfo.map, EQ, "de_dust");
+    assert_cmpint (sinfo.num_players, EQ, 5);
+    assert_cmpint (sinfo.max_players, EQ, 16);
+    assert_false (sinfo.@private);
+    assert_true (sinfo.secure);
+  });
+
+  Test.add_func ("/core/GameDb/resolve/quake3_generic_baseline", () => {
+    var db = new GameDb ();
+    db.add_game (load_game ("""
+[Game]
+id = generic-quake3
+protocol = quake3
+port = 27960
+
+[Info]
+game-name = inf["gamename"]
+game-mode = inf["g_gametype"]
+game-version = inf["version"]
+server-name-markup = toMarkup(inf["sv_hostname"], "quake-color-code")
+map = inf["mapname"]
+num-players = inf["num_players"]
+max-players = inf["max_players"]
+private = inf["g_needpass"]
+"""));
+    db.finish_loading ();
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["gamename"] = "baseq3";
+    details["g_gametype"] = "0";
+    details["version"] = "Q3 1.32b";
+    details["sv_hostname"] = "^1Red ^7Server";
+    details["mapname"] = "q3dm17";
+    details["num_players"] = "2";
+    details["max_players"] = "16";
+    details["g_needpass"] = "0";
+
+    assert_true (db.resolve ("quake3", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-quake3");
+    assert_cmpstr (sinfo.game_name, EQ, "baseq3");
+    assert_cmpstr (sinfo.map, EQ, "q3dm17");
+    assert_cmpint (sinfo.num_players, EQ, 2);
+    assert_cmpint (sinfo.max_players, EQ, 16);
+    assert_false (sinfo.@private);
+    assert_true (sinfo.server_name_markup != null && sinfo.server_name_markup.length > 0);
+  });
+
   Test.add_func ("/core/GameDb/get_feature_protocol/generic_fallback", () => {
     var db = new GameDb ();
 
