@@ -19,6 +19,7 @@ local Object = require("lib/classic")
 ---@class (exact) DataReader: Object
 ---@field buf Buffer
 ---@field pos integer
+---@field lstring_includes_prefix? boolean Whether string lengths count the length byte. Defaults to false.
 ---@overload fun(buf: Buffer): DataReader
 local DataReader = Object:extend()
 
@@ -176,8 +177,22 @@ function DataReader:string(length)
   return val
 end
 
+---@param includes_prefix? boolean Override the reader's length convention for this string.
 ---@return string
-function DataReader:lstring()
+function DataReader:lstring(includes_prefix)
+  if includes_prefix == nil then
+    includes_prefix = self.lstring_includes_prefix
+  end
+
+  if includes_prefix then
+    local size = self:u8()
+    if size == 0 then
+      error("invalid response: string length cannot be zero when it includes the prefix")
+    end
+
+    return self:string(size - 1)
+  end
+
   local val, pos = string.unpack("s1", self.buf, self.pos)
   self.pos = pos
   return val

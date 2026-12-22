@@ -107,8 +107,13 @@ public class Game {
         if (pspec.value_type == typeof (string)) {
           sinfo.set (sinfo_key, evaluated);
         } else if (pspec.value_type == typeof (int)) {
+          // An exhausted coalesce() leaves the default or inherited value intact.
+          if (evaluated.length == 0)
+            continue;
+
           int64 parsed64;
-          if (!int64.try_parse (evaluated, out parsed64)) {
+          if (!int64.try_parse (evaluated, out parsed64, null, 10) ||
+              parsed64 < int.MIN || parsed64 > int.MAX) {
             warning ("failed to set '%s' for '%s': invalid integer '%s'", sinfo_key, id, evaluated);
             continue;
           }

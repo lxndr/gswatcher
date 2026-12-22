@@ -29,7 +29,7 @@ function query()
   gsw.send("s")
 end
 
----@type DataReader
+---@param r DataReader
 ---@return Dictionary
 local function read_general_info(r)
   return {
@@ -45,7 +45,7 @@ local function read_general_info(r)
   }
 end
 
----@type DataReader
+---@param r DataReader
 ---@return Dictionary
 local function read_key_values(r)
   local info = {}
@@ -63,7 +63,18 @@ local function read_key_values(r)
   return info
 end
 
----@type DataReader
+-- Each flag bit selects one string in this order.
+---@type PlayerField[]
+local pfields = {
+  { title = "Name",  field = "name",  kind = "string", main = true },
+  { title = "Team",  field = "team",  kind = "string" },
+  { title = "Skin",  field = "skin",  kind = "string" },
+  { title = "Score", field = "score", kind = "number" },
+  { title = "Ping",  field = "ping",  kind = "number" },
+  { title = "Time",  field = "time",  kind = "duration" },
+}
+
+---@param r DataReader
 ---@return Dictionary[]
 local function read_player_list(r)
   local players = {}
@@ -72,74 +83,39 @@ local function read_player_list(r)
     local player = {}
     local flags = r:u8()
 
-    if (flags & 0x01) > 0 then
-      player.name = r:lstring()
+    for i, column in ipairs(pfields) do
+      if (flags & (1 << (i - 1))) ~= 0 then
+        player[column.field] = r:lstring()
+      end
     end
 
-    if (flags & 0x02) > 0 then
-      player.team = r:lstring()
-    end
-
-    if (flags & 0x04) > 0 then
-      player.skin = r:lstring()
-    end
-
-    if (flags & 0x08) > 0 then
-      player.score = r:lstring()
-    end
-
-    if (flags & 0x10) > 0 then
-      player.ping = r:lstring()
-    end
-
-    if (flags & 0x20) > 0 then
-      player["time"] = r:lstring()
-    end
-
-    players:insert(player)
+    table.insert(players, player)
   end
 
   return players
 end
 
----@param players Dictionary[]
----@return PlayerField[]
-local function get_pfields(players)
-  local pfields = {
-    {
-      title = 'Name',
-      kind = 'string',
-      field = 'name',
-    },
-  }
-
-  if #players > 0 then
-    for k, v in pairs(players[0]) do
-      pfields:insert({
-        title = k:sub(1, 2):upper() .. k:sub(2),
-        kind = 'string',
-        field = k,
-      })
-    end
-  end
-
-  return pfields
-end
-
 ---@param data Buffer
 function process(data)
   local r = DataReader(data)
+  r.lstring_includes_prefix = true
   local sig = r:string(4)
 
   if sig ~= "EYE1" then
     error("invalid response: not All-Seeing Eye")
   end
 
-  local general_info = read_general_info(r)
+  -- Also accept payload-only lengths supported by the original reader.
+  local ok, general_info = pcall(read_general_info, r)
+  if not ok or not general_info.port:match("^%d+$") then
+    r = DataReader(data)
+    r:skip(4)
+    general_info = read_general_info(r)
+  end
+
   local values = read_key_values(r)
   local details = concat_tables(general_info, values)
   local players = read_player_list(r)
-  local pfields = get_pfields(players)
 
   gsw.sinfo(details)
   gsw.plist(pfields, players)

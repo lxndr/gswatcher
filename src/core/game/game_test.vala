@@ -217,6 +217,44 @@ public static int main (string[] args) {
     assert_cmpint (sinfo.max_players, EQ, 16);
   });
 
+  Test.add_func ("/core/Game/enhance_sinfo()/decimal_player_counts", () => {
+    var game = new Game ("example", "quake2");
+    add_inf_rule (game, "num-players", "inf[\"num_players\"]");
+    add_inf_rule (game, "max-players", "coalesce(inf[\"maxclients\"], inf[\"sv_maxclients\"])");
+
+    var sinfo = new ServerInfo ();
+    var details = new ServerDetails ();
+    details["num_players"] = "08";
+    game.enhance_sinfo (sinfo, details);
+    assert_cmpint (sinfo.num_players, EQ, 8);
+    assert_cmpint (sinfo.max_players, EQ, -1);
+
+    details["maxclients"] = "010";
+    game.enhance_sinfo (sinfo, details);
+    assert_cmpint (sinfo.max_players, EQ, 10);
+
+    details["maxclients"] = "";
+    details["num_players"] = "0";
+    game.enhance_sinfo (sinfo, details);
+    assert_cmpint (sinfo.max_players, EQ, 10);
+    assert_cmpint (sinfo.num_players, EQ, 0);
+  });
+
+  Test.add_func ("/core/Game/enhance_sinfo()/int_out_of_range_leaves_property", () => {
+    var game = new Game ("example", "gamespy");
+    add_inf_rule (game, "max-players", "inf[\"maxplayers\"]");
+    var sinfo = new ServerInfo () { max_players = 16 };
+    var details = new ServerDetails ();
+
+    foreach (var value in new string[] { "2147483648", "4294967297", "-2147483649" }) {
+      details["maxplayers"] = value;
+      Test.expect_message (null, LEVEL_WARNING, "*invalid integer*");
+      game.enhance_sinfo (sinfo, details);
+      Test.assert_expected_messages ();
+      assert_cmpint (sinfo.max_players, EQ, 16);
+    }
+  });
+
   Test.add_func ("/core/Game/enhance_sinfo()/bool_property_truthy", () => {
     var game = new Game ("example", "source");
     add_inf_rule (game, "private", "inf[\"visibility\"]");

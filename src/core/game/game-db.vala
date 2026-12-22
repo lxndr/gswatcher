@@ -37,9 +37,10 @@ public class GameDb : Object {
 
   private Gee.Map<string, Game> games = new Gee.HashMap<string, Game> ();
   private Gee.Map<string, Game> generics = new Gee.HashMap<string, Game> ();
-  // Non-owning cache of the specific match; Games stay alive via `games`.
-  // Do not cache ephemeral wrappers here — TtlCache does not ref values.
-  private TtlCache<ServerDetails, Game> cache = new TtlCache<ServerDetails, Game> (GAME_DB_CACHE_TTL);
+  // Identical details can match different games on different protocols.
+  // TtlCache does not ref values. The games map keeps the matches alive.
+  private Gee.Map<string, TtlCache<ServerDetails, Game>> match_caches =
+    new Gee.HashMap<string, TtlCache<ServerDetails, Game>> ();
   private bool loaded;
   private Gee.List<Waiter> waiters = new Gee.ArrayList<Waiter> ();
 
@@ -134,7 +135,8 @@ public class GameDb : Object {
    */
   public virtual bool resolve (string protocol_id, ServerInfo sinfo, ServerDetails details) {
     var generic = generics[protocol_id];
-    var specific = cache.get (details);
+    var cache = match_caches[protocol_id];
+    Game? specific = cache != null ? cache.get (details) : null;
 
     if (specific == null) {
       specific = find_best_match (protocol_id, details);
@@ -142,8 +144,13 @@ public class GameDb : Object {
       if (generic == null && specific == null)
         return false;
 
-      if (specific != null)
+      if (specific != null) {
+        if (cache == null) {
+          cache = new TtlCache<ServerDetails, Game> (GAME_DB_CACHE_TTL);
+          match_caches[protocol_id] = cache;
+        }
         cache.set (details, specific);
+      }
     }
 
     if (generic != null)

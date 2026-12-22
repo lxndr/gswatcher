@@ -78,7 +78,9 @@ game-name = "Counter-Strike 2"
 game-mode = mapKeyword(inf["keywords"], ",", "Modes", "")
 ```
 
-Values in this section can be literal strings or expressions that transform server data. Each key maps to a `ServerInfo` property. Expression results are strings that are coerced to the property type (`string`, `int`, or `bool`). For booleans, truthy values are exactly `1`, `true`, `yes`, and `on` (case-sensitive); any other value is false.
+Values in this section can be literal strings or expressions that transform server data. Each key maps to a `ServerInfo` property. Expression results are strings that are coerced to the property type (`string`, `int`, or `bool`).
+
+Integer fields use decimal notation, so `010` means 10. An empty, invalid, or out-of-range integer leaves the default or inherited value in place. For booleans, only `1`, `true`, `yes`, and `on` (case-sensitive) are true.
 
 ### [Player] Section
 
@@ -180,10 +182,16 @@ Syntax: `mapKeyword(keywords, delimiter, map_section, default)`
 
 #### toMarkup() Function
 
-The `toMarkup()` function transforms input text into markup format, currently supporting Quake-style color codes:
+The `toMarkup()` function converts Quake-style color codes to Pango markup. The generic Quake 3 definition saves the original hostname so that text such as `^1` stays literal in unidentified games.
 
+```ini
+server-name = coalesce(inf["sv_hostname"], inf["hostname"])
 ```
-server-name = toMarkup(inf["sv_hostname"], "quake-color-code")
+
+Games opt into color formatting in their own `[Info]` section. Call of Duty formats `sv_hostname` directly. Quake III Arena also falls back to `hostname`. GSW displays the formatted name and saves the original.
+
+```ini
+server-name-markup = toMarkup(inf["sv_hostname"], "quake-color-code")
 ```
 
 Syntax: `toMarkup(input, transformation_type)`

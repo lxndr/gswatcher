@@ -157,6 +157,27 @@ game-name = "Counter-Strike 2"
     assert_cmpstr (sinfo2.game_mode, EQ, "casual");
   });
 
+  Test.add_func ("/core/GameDb/resolve/cache_is_per_protocol", () => {
+    var db = new GameDb ();
+    db.add_game (make_game ("first", "gamespy"));
+    db.add_game (make_game ("second", "gamespy2"));
+    db.add_game (make_game ("generic-gamespy3", "gamespy3", true));
+    db.finish_loading ();
+
+    var details = new ServerDetails ();
+    details["hostname"] = "Shared server";
+    var sinfo = new ServerInfo ();
+    assert_true (db.resolve ("gamespy", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "first");
+    assert_true (db.resolve ("gamespy2", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "second");
+    assert_true (db.resolve ("gamespy3", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "generic-gamespy3");
+    assert_false (db.resolve ("gamespy4", sinfo, details));
+    assert_true (db.resolve ("gamespy", sinfo, details));
+    assert_cmpstr (sinfo.game_id, EQ, "first");
+  });
+
   Test.add_func ("/core/GameDb/resolve/generic_only", () => {
     var db = new GameDb ();
 
@@ -355,7 +376,7 @@ port = 27960
 game-name = inf["gamename"]
 game-mode = inf["g_gametype"]
 game-version = coalesce(inf["version"], inf["shortversion"])
-server-name-markup = toMarkup(inf["sv_hostname"], "quake-color-code")
+server-name = coalesce(inf["sv_hostname"], inf["hostname"])
 map = inf["mapname"]
 num-players = inf["num_players"]
 max-players = coalesce(inf["sv_maxclients"], inf["maxclients"])
@@ -365,7 +386,7 @@ private = inf["g_needpass"]
 
     var sinfo = new ServerInfo ();
     var details = new ServerDetails ();
-    details["gamename"] = "baseq3";
+    details["gamename"] = "unknown-mod";
     details["g_gametype"] = "0";
     details["version"] = "Q3 1.32b";
     details["sv_hostname"] = "^1Red ^7Server";
@@ -376,12 +397,14 @@ private = inf["g_needpass"]
 
     assert_true (db.resolve ("quake3", sinfo, details));
     assert_cmpstr (sinfo.game_id, EQ, "generic-quake3");
-    assert_cmpstr (sinfo.game_name, EQ, "baseq3");
+    assert_cmpstr (sinfo.game_name, EQ, "unknown-mod");
     assert_cmpstr (sinfo.map, EQ, "q3dm17");
     assert_cmpint (sinfo.num_players, EQ, 2);
     assert_cmpint (sinfo.max_players, EQ, 16);
     assert_false (sinfo.@private);
-    assert_true (sinfo.server_name_markup != null && sinfo.server_name_markup.length > 0);
+    assert_cmpstr (sinfo.server_name, EQ, "^1Red ^7Server");
+    assert_null (sinfo.server_name_markup);
+    assert_cmpstr (sinfo.server_name_clean, EQ, "^1Red ^7Server");
   });
 
   Test.add_func ("/core/GameDb/resolve/quake2_generic_baseline", () => {

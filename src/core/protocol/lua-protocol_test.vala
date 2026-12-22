@@ -70,6 +70,24 @@ public static int main (string[] args) {
     );
   });
 
+  Test.add_func ("/core/protocol/data_reader/length_prefixed_strings", () => {
+    assert_loads_protocol (
+      """
+      local DataReader = require("lib/DataReader")
+      local r = DataReader(string.char(3) .. "abc" .. string.char(4) .. "xyz" .. string.char(0, 1))
+      assert(r:lstring() == "abc")
+      assert(r:lstring(true) == "xyz")
+      r.lstring_includes_prefix = true
+      assert(r:lstring(false) == "")
+      assert(r:lstring() == "")
+      assert(r:is_end())
+
+      local invalid = DataReader(string.char(0))
+      assert(not pcall(invalid.lstring, invalid, true))
+      """
+    );
+  });
+
   Test.add_func ("/core/protocol/lua_protocol/require_caches_lua_modules", () => {
     assert_loads_protocol (
       """
