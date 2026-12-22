@@ -161,7 +161,7 @@ class RegexExpression : FunctionExpression {
     }
   }
 
-  private string match_regex (Regex regex, string input) {
+  private string? match_regex (Regex regex, string input) {
     MatchInfo match_info;
 
     if (!regex.match (input, 0, out match_info))
