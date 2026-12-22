@@ -15,24 +15,7 @@
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 local switch = require("lib/switch")
-local to_boolean = require("lib/to_boolean")
 local DataWriter = require("lib/DataWriter")
-
----@param d table Server variables (details)
----@return table<string, string|integer|boolean>
-local function extract_server_info(d)
-  return {
-    server_name = d.hostname,
-    num_players = tonumber(d.numplayers),
-    max_players = tonumber(d.maxplayers),
-    map = d.mapname or d.maptitle,
-    game_name = d.gamename or d.game_id,
-    game_version = d.gamever or d.version,
-    game_mode = d.gametype or d.gamemode,
-    private = to_boolean(d.password),
-    secure = to_boolean(d.sv_punkbuster),
-  }
-end
 
 ---@param r DataReader
 ---@return string[]
@@ -193,15 +176,13 @@ local function parse_v3_stats_response(r, response, response_id)
   response:add_packet(packet)
 
   if response:got_all_packets() then
-    local sinfo = extract_server_info(response.details)
-    return response.details, sinfo, response.pfields, response.plist
+    return response.details, response.pfields, response.plist
   end
 
   return nil
 end
 
 return {
-  extract_server_info = extract_server_info,
   read_string_list = read_string_list,
   create_challenge_request = create_challenge_request,
   create_stats_request = create_stats_request,

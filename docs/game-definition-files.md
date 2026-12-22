@@ -4,6 +4,8 @@
 
 Game definition files are INI-formatted configuration files that define how Game Server Watcher recognizes and handles different games. These files contain information about game protocols, server matching rules, and data transformation expressions.
 
+Query protocols fetch and parse server responses into a raw key-value **details** map. Game definitions—especially generic definitions per protocol—map those details into typed display fields via `[Info]` expressions. Protocols do not build the final `ServerInfo`; games own that mapping.
+
 ## Location
 
 Game definition files are loaded from both user-specific and system data directories. The application searches for `.ini` files in the following locations in order:
@@ -56,13 +58,15 @@ inf.appid = 730
 inf.game = "Counter-Strike 2"
 ```
 
-These rules match against server response data to determine if a server belongs to this game. The `inf` prefix refers to server information fields returned by the query protocol.
+These rules match against server response data to determine if a server belongs to this game. The `inf` prefix refers to **protocol-native details keys** from the query response map. Protocols may add a small set of exception keys that are not on the wire as named fields but are still part of parsing that packet (today: Quake 2/3 `num_players` from the player-list length). Key fallbacks and display mapping belong in game definitions, not protocol scripts.
 
 ### Generic Game Definitions
 
 A definition **without** a `[Match]` section is the *generic* definition for its protocol. At most one generic definition per protocol is allowed. Shipped generics follow the naming convention `generic-<protocol>.ini`.
 
-When a server is resolved, the generic definition for its protocol always applies first as a base layer: its `[Info]` expressions, player fields, features, and default port. If a specific game also matches, its values override the generic's per `[Info]` key, its `[Player]` table (as a whole) replaces the generic's if present, and its id becomes the server's `game-id`. If no specific game matches, the server is identified as the generic game. Expressions always evaluate against their own file's custom map sections only.
+Each query protocol should ship a `generic-<protocol>.ini` whose `[Info]` section provides the **baseline sinfo mapping**—the display-field mapping that was formerly done inside protocol scripts. When a server is resolved, that generic mapping applies first. If a specific game also matches, its `[Info]` values override the generic's per key, its `[Player]` table (as a whole) replaces the generic's if present, and its id becomes the server's `game-id`. If no specific game matches, the server is identified as the generic game. Expressions always evaluate against their own file's custom map sections only.
+
+If no generic definition exists for a protocol, the application logs a warning at startup. Queries still succeed, but `ServerInfo` remains empty or minimal until a generic (or matching specific game) provides `[Info]` mappings.
 
 ### [Info] Section
 
@@ -74,11 +78,13 @@ game-name = "Counter-Strike 2"
 game-mode = mapKeyword(inf["keywords"], ",", "Modes", "")
 ```
 
-Values in this section can be literal strings or expressions that transform server data.
+Values in this section can be literal strings or expressions that transform server data. Each key maps to a `ServerInfo` property. Expression results are strings that are coerced to the property type (`string`, `int`, or `bool`).
+
+Integer fields use decimal notation, so `010` means 10. An empty, invalid, or out-of-range integer leaves the default or inherited value in place. For booleans, only `1`, `true`, `yes`, and `on` (case-sensitive) are true.
 
 ### [Player] Section
 
-The `[Player]` section defines how player list fields are displayed:
+The `[Player]` section defines how player list fields are displayed. Player rows and default column definitions still come from the protocol; when a game or generic definition includes `[Player]`, that table **replaces** the protocol's field list as a whole (generic first, then specific override if present).
 
 ```ini
 [Player]
@@ -122,7 +128,7 @@ Game definition files support expressions in the `[Info]` section and certain ot
 
 ### Value Access
 
-Access server information fields using the `inf` object:
+Access details keys using the `inf` object:
 
 ```
 inf["field_name"]
@@ -132,6 +138,8 @@ For example:
 ```
 game-mode = inf["g_gametype"]
 ```
+
+Keys in `inf["..."]` are the raw names from the protocol's details map, not `ServerInfo` property names.
 
 ### Map Lookup Expression
 
@@ -174,10 +182,16 @@ Syntax: `mapKeyword(keywords, delimiter, map_section, default)`
 
 #### toMarkup() Function
 
-The `toMarkup()` function transforms input text into markup format, currently supporting Quake-style color codes:
+The `toMarkup()` function converts Quake-style color codes to Pango markup. The generic Quake 3 definition saves the original hostname so that text such as `^1` stays literal in unidentified games.
 
+```ini
+server-name = coalesce(inf["sv_hostname"], inf["hostname"])
 ```
-server-name = toMarkup(inf["sv_hostname"], "quake-color-code")
+
+Games opt into color formatting in their own `[Info]` section. Call of Duty formats `sv_hostname` directly. Quake III Arena also falls back to `hostname`. GSW displays the formatted name and saves the original.
+
+```ini
+server-name-markup = toMarkup(inf["sv_hostname"], "quake-color-code")
 ```
 
 Syntax: `toMarkup(input, transformation_type)`
@@ -199,6 +213,21 @@ The `quake-color-code` transformation converts Quake-style color codes (using `^
 - `^8` - Orange
 
 This is useful for displaying server names or other text that contains color codes from games that use Quake-style coloring.
+
+#### coalesce() Function
+
+The `coalesce()` function returns the first argument that evaluates to a non-empty string. Missing map keys and empty strings are skipped.
+
+```
+server-name = coalesce(inf["hostname"], inf["sv_hostname"])
+map = coalesce(inf["mapname"], inf["maptitle"])
+```
+
+Syntax: `coalesce(expr1, expr2, ...)`
+- At least two arguments
+- Returns the first non-empty result, or an empty string if every argument is missing or empty
+
+Use this for protocol-native key fallbacks in `[Info]` instead of inventing unified keys in protocol scripts.
 
 ### Or Expression (used only for matching)
 

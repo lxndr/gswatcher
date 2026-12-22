@@ -15,7 +15,6 @@
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 local CompoundDictionaryResponse = require("lib/CompoundDictionaryResponse")
-local gamespy = require("lib/gamespy")
 local quake2 = require("quake2")
 
 ---@type ProtocolInfo
@@ -127,8 +126,7 @@ function process(data)
   if response:got_all_packets() then
     local details = response:combine()
 
-    local inf = gamespy.extract_server_info(details)
-    gsw.sinfo(details, inf)
+    gsw.sinfo(details)
 
     local players = get_players(details)
     local pfields = get_pfields(players)

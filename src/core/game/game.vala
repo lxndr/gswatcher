@@ -91,21 +91,49 @@ public class Game {
     ctx.set ("inf", details);
     ctx.set_all (maps);
 
+    unowned ObjectClass klass = sinfo.get_class ();
+
     foreach (var item in inf) {
       try {
         var sinfo_key = item.key;
-        var expr = item.value;
-        var evaluated = expr.eval (ctx);
+        var evaluated = item.value.eval (ctx);
+        var pspec = klass.find_property (sinfo_key);
 
-        var value = Value (typeof (string));
-        value.set_string (evaluated);
-        sinfo.set_property (sinfo_key, value);
+        if (pspec == null) {
+          warning ("failed to set '%s' for '%s': property not found on ServerInfo", sinfo_key, id);
+          continue;
+        }
+
+        if (pspec.value_type == typeof (string)) {
+          sinfo.set (sinfo_key, evaluated);
+        } else if (pspec.value_type == typeof (int)) {
+          // An exhausted coalesce() leaves the default or inherited value intact.
+          if (evaluated.length == 0)
+            continue;
+
+          int64 parsed64;
+          if (!int64.try_parse (evaluated, out parsed64, null, 10) ||
+              parsed64 < int.MIN || parsed64 > int.MAX) {
+            warning ("failed to set '%s' for '%s': invalid integer '%s'", sinfo_key, id, evaluated);
+            continue;
+          }
+          sinfo.set (sinfo_key, (int) parsed64);
+        } else if (pspec.value_type == typeof (bool)) {
+          sinfo.set (sinfo_key, is_truthy_string (evaluated));
+        } else {
+          warning ("failed to set '%s' for '%s': unsupported property type %s",
+                   sinfo_key, id, pspec.value_type.name ());
+        }
       } catch (GameDef.ExpressionError err) {
         warning ("failed to evaluate value of '%s' for '%s': %s", item.key, id, err.message);
       }
     }
 
     sinfo.set ("game-id", id);
+  }
+
+  private static bool is_truthy_string (string val) {
+    return val == "1" || val == "true" || val == "yes" || val == "on";
   }
 }
 

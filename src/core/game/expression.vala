@@ -161,7 +161,7 @@ class RegexExpression : FunctionExpression {
     }
   }
 
-  private string match_regex (Regex regex, string input) {
+  private string? match_regex (Regex regex, string input) {
     MatchInfo match_info;
 
     if (!regex.match (input, 0, out match_info))
@@ -234,12 +234,49 @@ class ToMarkupExpression : FunctionExpression {
 }
 
 /**
+ * Returns the first argument that evaluates to a non-empty string.
+ * Arguments that throw (e.g. missing map keys) or evaluate to "" are skipped.
+ * If every argument is empty or fails, returns "".
+ *
+ * Example: coalesce(inf["hostname"], inf["sv_hostname"])
+ */
+class CoalesceExpression : FunctionExpression {
+  private int arg_count;
+
+  public CoalesceExpression (Gee.List<EvaluatableExpression> args) throws ExpressionParserError {
+    base ("coalesce", args);
+    arg_count = args.size;
+
+    if (arg_count < 2) {
+      throw new ExpressionParserError.INVALID_FUNCTION (
+        "coalesce() expects at least 2 arguments, got %d", arg_count
+      );
+    }
+  }
+
+  public override string eval (ExpressionContext ctx) throws ExpressionError {
+    for (var i = 0; i < arg_count; i++) {
+      try {
+        var result = get_arg (i).eval (ctx);
+
+        if (result.length > 0)
+          return result;
+      } catch (ExpressionError err) {
+        // try next candidate
+      }
+    }
+
+    return "";
+  }
+}
+
+/**
  * The single source of truth for expression functions available in game
  * definitions.
  */
 namespace Functions {
 
-  public const string[] NAMES = { "regex", "mapKeyword", "toMarkup" };
+  public const string[] NAMES = { "regex", "mapKeyword", "toMarkup", "coalesce" };
 
   /**
    * Creates a function expression by name, or returns null if the name
@@ -253,6 +290,8 @@ namespace Functions {
         return new MapKeywordExpression (args);
       case "toMarkup":
         return new ToMarkupExpression (args);
+      case "coalesce":
+        return new CoalesceExpression (args);
       default:
         return null;
     }

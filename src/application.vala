@@ -110,7 +110,18 @@ class Application : Adw.Application {
     // protocols
     register_protocols.begin ((obj, res) => {
       register_protocols.end (res);
-      server_list.reload ();
+
+      game_db.ensure_loaded.begin ((obj2, res2) => {
+        game_db.ensure_loaded.end (res2);
+
+        var query_ids = new Gee.ArrayList<string> ();
+        foreach (var desc in protocol_registry.list_by_feature (ProtocolFeature.QUERY))
+          query_ids.add (desc.id);
+
+        game_db.warn_missing_generics (query_ids);
+
+        server_list.reload ();
+      });
     });
 
     // buddies
