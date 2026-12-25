@@ -346,6 +346,8 @@
       <object class="GtkLabel" id="error_ctl">
         <property name="name">error</property>
         <property name="css-classes">error</property>
+        <property name="wrap">true</property>
+        <property name="wrap-mode">word-char</property>
         <binding name="label">
           <closure type="gchararray" function="format_error">
             <lookup type="GswClient" name="error">
