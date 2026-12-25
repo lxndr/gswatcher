@@ -26,14 +26,16 @@ class ServerInfo : Widget {
 
   class construct {
     typeof (Gsw.ServerInfo).ensure ();
-    set_layout_manager_type (typeof (GridLayout));
+    // GridLayout measures the wrapping name at minimum width even when
+    // no width is specified, overestimating the window's minimum height.
+    set_layout_manager_type (typeof (BoxLayout));
     set_css_name ("server-info");
   }
 
   construct {
-    var layout_manager = layout_manager as GridLayout;
-    layout_manager.column_spacing = 8;
-    layout_manager.row_spacing = 4;
+    var layout_manager = layout_manager as BoxLayout;
+    layout_manager.orientation = Orientation.VERTICAL;
+    layout_manager.spacing = 4;
   }
 
   public override void dispose () {
