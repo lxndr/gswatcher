@@ -8,13 +8,15 @@ Query protocols fetch and parse server responses into a raw key-value **details*
 
 ## Location
 
-Game definition files are loaded from both user-specific and system data directories. The application searches for `.ini` files in the following locations in order:
+GSW searches for `.ini` files in descending order of priority.
 
-1. **User-specific directory**: `~/.local/share/gswatcher/games/`
-2. **System directories**: `/usr/local/share/gswatcher/games/`, `/usr/share/gswatcher/games/` (or other system data directories)
-3. **Override directory**: If the `GSW_GAMES_DIR` environment variable is set, that directory is searched first
+1. The directory named by `GSW_GAMES_DIR`, if set.
+2. The user's data directory, normally `~/.local/share/gswatcher/games/`.
+3. Each system data directory in order, normally `/usr/local/share/gswatcher/games/` followed by `/usr/share/gswatcher/games/`.
 
-The application will load all `.ini` files found in these directories, with user-specific files taking precedence over system files in case of id conflicts.
+Multiple files may define the same game ID, including files in the same directory. GSW reads filenames in byte order within each directory, uses the first valid definition and silently skips later duplicates. Invalid files leave the ID available.
+
+Protocol scripts follow the same rules by protocol ID using `GSW_PROTOCOLS_DIR` and the `protocols/` subdirectory. Lua `require` searches by relative module path and uses the first file it can read and compile. Runtime errors propagate because the module may already have changed the Lua state.
 
 ## File Structure
 
@@ -62,7 +64,7 @@ These rules match against server response data to determine if a server belongs 
 
 ### Generic Game Definitions
 
-A definition **without** a `[Match]` section is the *generic* definition for its protocol. At most one generic definition per protocol is allowed. Shipped generics follow the naming convention `generic-<protocol>.ini`.
+A definition **without** a `[Match]` section is a *generic* definition for its protocol. GSW uses the first valid generic definition for each protocol. Shipped generics follow the naming convention `generic-<protocol>.ini`.
 
 Each query protocol should ship a `generic-<protocol>.ini` whose `[Info]` section provides the **baseline sinfo mapping**—the display-field mapping that was formerly done inside protocol scripts. When a server is resolved, that generic mapping applies first. If a specific game also matches, its `[Info]` values override the generic's per key, its `[Player]` table (as a whole) replaces the generic's if present, and its id becomes the server's `game-id`. If no specific game matches, the server is identified as the generic game. Expressions always evaluate against their own file's custom map sections only.
 
@@ -274,7 +276,8 @@ port = 27015
 console = source-console
 
 [Match]
-inf.dir = "cstrike"
+inf.folder = "cstrike"
+inf.game = "Counter-Strike"
 
 [Info]
 game-name = "Counter-Strike"
