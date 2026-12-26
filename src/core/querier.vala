@@ -25,6 +25,11 @@ public errordomain QuerierError {
   SENDING,
   QUERYING,
   TIMEOUT,
+  SETUP,
+  RESOLVING,
+  INVALID_RESPONSE,
+  INCOMPLETE_RESPONSE,
+  UNRECOGNIZED_PROTOCOL,
 }
 
 public class Querier : Object {
@@ -36,8 +41,18 @@ public class Querier : Object {
   public int64 ping { get; protected set; default = -1; }
   public Error? error { get; protected set; }
 
-  private bool query_in_flight;
+  internal bool pending { get; private set; }
+
+  private enum Response {
+    NONE,
+    INVALID,
+    FAILED,
+    PARTIAL,
+  }
+
+  private Response response;
   private int64 query_time;
+  private int64 first_reply_ms;
   private uint timeout_id;
   private string? game_id;
   private bool plist_fields_resolved;
@@ -49,14 +64,14 @@ public class Querier : Object {
   public signal void plist_update (Gee.ArrayList<Player> plist);
 
   construct {
-    notify["error"].connect(on_error);
-
     protocol.data_send.connect (send_data);
     protocol.sinfo_update.connect (on_sinfo_updated);
     protocol.plist_update.connect (on_plist_updated);
 
     transport.resolved.connect (on_address_resolved);
+    transport.data_sent.connect (on_data_sent);
     transport.data_received.connect (on_data_received);
+    transport.error.connect (on_transport_error);
 
     query ();
   }
@@ -73,63 +88,124 @@ public class Querier : Object {
   ~Querier () {
     stop_timeout_timer ();
 
-    notify["error"].disconnect(on_error);
     protocol.data_send.disconnect (send_data);
     protocol.sinfo_update.disconnect (on_sinfo_updated);
     protocol.plist_update.disconnect (on_plist_updated);
     transport.resolved.disconnect (on_address_resolved);
+    transport.data_sent.disconnect (on_data_sent);
     transport.data_received.disconnect (on_data_received);
+    transport.error.disconnect (on_transport_error);
   }
 
   public void query () {
-    if (query_in_flight)
+    if (pending)
       return;
 
-    query_in_flight = true;
-
-    query_async.begin ((obj, res) => {
-      query_async.end (res);
-      query_in_flight = false;
-    });
+    pending = true;
+    response = Response.NONE;
+    first_reply_ms = -1;
+    query_async.begin ();
   }
 
   private async void query_async () {
     yield game_db.ensure_loaded ();
 
     try {
-      start_timeout_timer ();
-      start_ping_timer ();
       protocol.query ();
     } catch (Error err) {
-      error = new QuerierError.QUERYING ("failed to query %s:%d: %s", server.host, server.qport, err.message);
+      log (Config.LOG_DOMAIN, LEVEL_DEBUG, "Failed to prepare %s query: %s", protocol.info.id, err.message);
+      fail (new QuerierError.QUERYING (_("Could not prepare a %s query for this server."), protocol.info.name));
     }
   }
 
   private void send_data (uint8[] data) {
     transport.send (data);
-    log (Config.LOG_DOMAIN, LEVEL_DEBUG, "sent data to %s:%u: length = %ld", server.host, server.qport, data.length);
+  }
+
+  private void on_data_sent () {
+    // Challenge responses and player requests must not restart the deadline.
+    if (!pending || timeout_id != 0)
+      return;
+
+    query_time = get_monotonic_time ();
+    timeout_id = start_timeout_timer (this);
+  }
+
+  // Avoid capturing a strong reference to a discarded detection probe.
+  // The querier removes its source on destruction.
+  private static uint start_timeout_timer (Querier querier) {
+    unowned var owner = querier;
+    return Timeout.add (TIMEOUT_MS, () => owner.on_timeout ());
   }
 
   private void on_address_resolved (string address) {
     address_resolve (address);
   }
 
-  private void on_data_received (uint8[] data) {
-    try {
-      stop_ping_timer ();
-      protocol.process_response (data);
-      error = null;
-    } catch (Error err) {
-      if (err is ProtocolError && err.code == ProtocolError.INVALID_RESPONSE) {
-        return;
-      }
+  private void on_transport_error (Error err) {
+    if (!pending)
+      return;
 
-      error = new QuerierError.PROCESSING ("failed to process data from %s:%u: %s", server.host, server.qport, err.message);
+    log (Config.LOG_DOMAIN, LEVEL_DEBUG, "Failed to query %s:%u: %s", server.host, server.qport, err.message);
+    fail (describe_transport_error (err));
+  }
+
+  private Error describe_transport_error (Error err) {
+    if (err is NetTransportError.NO_IPV4)
+      return new QuerierError.RESOLVING ("%s", err.message);
+    if (err is ResolverError.NOT_FOUND || err is IOError.HOST_NOT_FOUND)
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. Check the server address."), server.host);
+    if (err is ResolverError.TEMPORARY_FAILURE)
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. The DNS service is temporarily unavailable."), server.host);
+    if (err is ResolverError)
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. %s"), server.host, err.message);
+
+    if (err is NetTransportError)
+      return new QuerierError.SENDING ("%s", err.message);
+    if (err is IOError.NETWORK_UNREACHABLE)
+      return new QuerierError.SENDING (_("The network is unreachable. Check your network connection."));
+    if (err is IOError.HOST_UNREACHABLE)
+      return new QuerierError.SENDING (_("Could not reach %s."), server.host);
+    if (err is IOError.CONNECTION_REFUSED)
+      return new QuerierError.SENDING (_("Connection to %s:%u was refused."), server.host, server.qport);
+    if (err is IOError.PERMISSION_DENIED)
+      return new QuerierError.SENDING (_("Permission to send a query to %s:%u was denied."), server.host, server.qport);
+
+    return new QuerierError.SENDING (_("Could not query %s:%u. %s"), server.host, server.qport, err.message);
+  }
+
+  private void on_data_received (uint8[] data) {
+    // A protocol can still be fetching the player list after server info.
+    if (timeout_id == 0 && (pending || error != null))
+      return;
+
+    var elapsed = (get_monotonic_time () - query_time) / 1000;
+    try {
+      protocol.process_response (data);
+      if (pending && response != Response.PARTIAL) {
+        response = Response.PARTIAL;
+        first_reply_ms = elapsed;
+      }
+    } catch (Error err) {
+      // Every probe sees the same datagrams during protocol detection.
+      // A later packet may still complete this query.
+      if (err is ProtocolError.INVALID_RESPONSE) {
+        if (response == Response.NONE)
+          response = Response.INVALID;
+      } else {
+        log (Config.LOG_DOMAIN, LEVEL_DEBUG, "Failed to process %s response: %s", protocol.info.id, err.message);
+        response = Response.FAILED;
+      }
     }
   }
 
   private void on_sinfo_updated (ServerDetails details, ServerInfo sinfo) {
+    if (!pending || timeout_id == 0)
+      return;
+
     stop_timeout_timer ();
+    ping = first_reply_ms >= 0 ? first_reply_ms : (get_monotonic_time () - query_time) / 1000;
+    error = null;
     game_db.resolve (protocol.info.id, sinfo, details);
 
     if (game_id == null)
@@ -138,6 +214,7 @@ public class Querier : Object {
     details_update (details);
     sinfo_update (sinfo);
     online = true;
+    pending = false;
   }
 
   private void on_plist_updated (Gee.List<PlayerField> default_pfields, Gee.ArrayList<Player> plist) {
@@ -151,44 +228,32 @@ public class Querier : Object {
     plist_update (plist);
   }
 
-  private void on_error () {
-    if (error != null) {
-      if (error.code == QuerierError.TIMEOUT) {
-        online = false;
-      } else {
-        log (Config.LOG_DOMAIN, LEVEL_DEBUG, error.message);
-      }
-
-      stop_timeout_timer ();
-      stop_ping_timer ();
-      ping = -1;
-    }
-  }
-
-  private void start_ping_timer () {
-    query_time = get_monotonic_time ();
-  }
-
-  private void stop_ping_timer () {
-    if (query_time > 0) {
-      ping = (get_monotonic_time () - query_time) / 1000;
-      query_time = 0;
-    }
-  }
-
-  private void start_timeout_timer () {
-    var self = this; // `this` does not get passed on Ubuntu 22.04
+  private void fail (Error err) {
     stop_timeout_timer ();
+    error = err;
+    ping = -1;
+    if (err is QuerierError.TIMEOUT)
+      online = false;
+    pending = false;
+  }
 
-    timeout_id = Timeout.add (TIMEOUT_MS, () => {
-      self.error = new QuerierError.TIMEOUT(
-        "failed to query %s:%d: %s",
-        self.server.host,
-        self.server.qport, "failed to receive a response in reasonable amount of time"
-      );
-      self.timeout_id = 0;
-      return Source.REMOVE;
-    });
+  private bool on_timeout () {
+    timeout_id = 0;
+    switch (response) {
+      case Response.NONE:
+        fail (new QuerierError.TIMEOUT (_("No response from %s:%u within %u seconds."), server.host, server.qport, TIMEOUT_MS / 1000));
+        break;
+      case Response.INVALID:
+        fail (new QuerierError.INVALID_RESPONSE (_("The server returned an invalid %s response."), protocol.info.name));
+        break;
+      case Response.PARTIAL:
+        fail (new QuerierError.INCOMPLETE_RESPONSE (_("The server replied, but its response was incomplete.")));
+        break;
+      case Response.FAILED:
+        fail (new QuerierError.PROCESSING (_("Could not process the server response using the %s protocol."), protocol.info.name));
+        break;
+    }
+    return Source.REMOVE;
   }
 
   private void stop_timeout_timer () {

@@ -24,6 +24,7 @@ class UdpTransport : NetTransport {
 
   construct {
     manager.register (this);
+    manager.socket_replaced.connect (on_socket_replaced);
   }
 
   public UdpTransport (UdpTransportManager manager, string host, uint16 port) {
@@ -31,7 +32,13 @@ class UdpTransport : NetTransport {
   }
 
   ~UdpTransport () {
+    manager.socket_replaced.disconnect (on_socket_replaced);
     manager.unregister (this);
+  }
+
+  private void on_socket_replaced (Error reason) {
+    if (is_resolved)
+      error (reason);
   }
 
   private void resolve_address () {
@@ -49,6 +56,7 @@ class UdpTransport : NetTransport {
     try {
       manager.send (saddr, output_message);
       output_message = null;
+      data_sent ();
     } catch (Error err) {
       on_error (err);
     }
@@ -70,6 +78,7 @@ class UdpTransport : NetTransport {
   }
 
   private void on_error (Error err) {
+    output_message = null;
     error (err);
   }
 }

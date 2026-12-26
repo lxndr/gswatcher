@@ -86,6 +86,8 @@ public class Client : Object {
     notify["console-port"].connect(on_console_options_changed);
     notify["console-password"].connect(on_console_options_changed);
 
+    // The async callback runs after PersistentServerList binds the saved
+    // protocol, even when the game database has already loaded.
     game_db.ensure_loaded.begin ((obj, res) => {
       game_db.ensure_loaded.end (res);
       activate ();
@@ -138,31 +140,68 @@ public class Client : Object {
   }
 
   private void activate () {
-    if (protocol_id == null || protocol_id.length == 0) {
-      reset ();
-    } else {
+    Error? setup_error = null;
+    if (protocol_id != null && protocol_id.length > 0) {
       try {
         querier = setup_querier (server, protocol_id);
-        on_protocol_detected (querier);
         setup_console_feature ();
+        return;
       } catch (Error err) {
-        log (Config.LOG_DOMAIN, LEVEL_ERROR, "failed to create querier for protocol '%s': %s", protocol_id, err.message);
+        log (Config.LOG_DOMAIN, LEVEL_DEBUG, "could not use saved protocol '%s': %s", protocol_id, err.message);
+        setup_error = err;
       }
     }
+
+    // Keep the saved protocol until an alternative produces valid server info.
+    foreach (var protocol_desc in protocol_registry.list_by_feature (QUERY)) {
+      if (protocol_desc.id == protocol_id)
+        continue;
+
+      try {
+        var probe = setup_querier (server, protocol_desc.id);
+        probe.notify["pending"].connect (update_detection_error);
+        tmp_queriers.add (probe);
+      } catch (Error err) {
+        log (Config.LOG_DOMAIN, LEVEL_DEBUG, "could not probe protocol '%s': %s", protocol_desc.id, err.message);
+        if (setup_error == null)
+          setup_error = err;
+      }
+    }
+
+    if (tmp_queriers.is_empty)
+      error = setup_error ?? new QuerierError.SETUP (_("No query protocols are available."));
+    else
+      update_detection_error ();
   }
 
-  private void reset () {
-    querier = null;
-    tmp_queriers.clear ();
+  private void update_detection_error () {
+    unowned Error? incomplete = null;
+    unowned Error? timeout = null;
+    unowned Error? network = null;
+    bool unrecognized = false;
 
-    foreach (var protocol_desc in protocol_registry.list_by_feature (QUERY)) {
-      try {
-        var tmp_querier = setup_querier (server, protocol_desc.id);
-        tmp_queriers.add (tmp_querier);
-      } catch (Error err) {
-        log (Config.LOG_DOMAIN, LEVEL_ERROR, "failed to create querier for protocol '%s': %s", protocol_desc.id, err.message);
-      }
+    foreach (var probe in tmp_queriers) {
+      unowned Error? failure = probe.error;
+      if (probe.pending || failure == null)
+        return;
+
+      if (failure is QuerierError.INCOMPLETE_RESPONSE)
+        incomplete = failure;
+      else if (failure is QuerierError.INVALID_RESPONSE || failure is QuerierError.PROCESSING)
+        unrecognized = true;
+      else if (failure is QuerierError.TIMEOUT)
+        timeout = failure;
+      else if (failure is QuerierError.RESOLVING || failure is QuerierError.SENDING)
+        network = failure;
     }
+
+    // An actual reply takes precedence over silence from other probes.
+    if (incomplete != null)
+      error = incomplete;
+    else if (unrecognized)
+      error = new QuerierError.UNRECOGNIZED_PROTOCOL (_("The server replied, but none of the supported protocols recognized its response."));
+    else
+      error = timeout ?? network ?? tmp_queriers[0].error;
   }
 
   private Querier setup_querier (Server server, string protocol_id) throws Error {
@@ -222,6 +261,16 @@ public class Client : Object {
   private void on_protocol_detected (Querier querier) {
     this.querier = querier;
     this.protocol_id = querier.protocol.info.id;
+    foreach (var probe in tmp_queriers) {
+      probe.notify["pending"].disconnect (update_detection_error);
+      if (probe != querier) {
+        probe.address_resolve.disconnect (on_address_resolve);
+        probe.sinfo_update.disconnect (on_sinfo_update);
+        probe.details_update.disconnect (on_details_update);
+        probe.plist_fields_update.disconnect (on_plist_fields_updated);
+        probe.plist_update.disconnect (on_plist_update);
+      }
+    }
     tmp_queriers.clear ();
   }
 
@@ -278,7 +327,10 @@ public class Client : Object {
     var console_protocol = game_db.get_feature_protocol (sinfo.game_id, CONSOLE);
 
     try {
-      var proto = (ConsoleProtocol) protocol_registry.create (console_protocol);
+      var proto = protocol_registry.create (console_protocol) as ConsoleProtocol;
+      if (proto == null)
+        return;
+
       var transport = transport_registry.create_net_transport (proto.info.transport, server.host, console_port);
 
       if (transport == null)

@@ -42,10 +42,8 @@ public class TransportRegistry : Object {
   }
 
   public NetTransport? create_net_transport (string id, string host, uint16 port) {
-    if (!transports.has_key (id)) {
-      warning ("unknown transport '%s'", id);
+    if (!transports.has_key (id))
       return null;
-    }
 
     return transports[id].factory (host, port);
   }

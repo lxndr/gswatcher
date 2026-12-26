@@ -79,6 +79,20 @@ test('core/protocol/lua-protocol', executable(
   dependencies : dependencies,
 ))
 
+test('core/transport/net-transport', executable(
+  'net-transport_test',
+  core_sources,
+  'transport/net-transport_test.vala',
+  dependencies : dependencies,
+))
+
+test('core/querier', executable(
+  'querier_test',
+  core_sources,
+  'querier_test.vala',
+  dependencies : dependencies,
+))
+
 test('core/server-list', executable(
   'server-list_test',
   core_sources,

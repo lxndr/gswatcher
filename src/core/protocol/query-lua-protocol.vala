@@ -25,23 +25,28 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
   }
 
   private static int lua_sinfo (LuaEx vm) {
-    var proto = (QueryLuaProtocol) LuaProtocol.get_this_pointer (vm);
     vm.check_type (1, Lua.Type.TABLE);
+    ((QueryLuaProtocol) get_this_pointer (vm)).enqueue_sinfo ();
+    return 0;
+  }
 
+  private void enqueue_sinfo () {
     var details = new ServerDetails ();
     vm.extract_object_to_map (1, details);
 
     var sinfo = new ServerInfo ();
 
-    proto.enqueue_callback (() => proto.sinfo_update (details, sinfo));
-    return 0;
+    enqueue_callback (() => sinfo_update (details, sinfo));
   }
 
   private static int lua_plist (LuaEx vm) {
-    var proto = (QueryLuaProtocol) LuaProtocol.get_this_pointer (vm);
     vm.check_type (1, Lua.Type.TABLE);
     vm.check_type (2, Lua.Type.TABLE);
+    ((QueryLuaProtocol) get_this_pointer (vm)).enqueue_plist ();
+    return 0;
+  }
 
+  private void enqueue_plist () {
     var pfields = new Gee.ArrayList<PlayerField> ();
     var players = new Gee.ArrayList<Player> ();
 
@@ -57,8 +62,7 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
       players.add (player);
     });
 
-    proto.enqueue_callback (() => proto.plist_update (pfields, players));
-    return 0;
+    enqueue_callback (() => plist_update (pfields, players));
   }
 
   protected override void register_globals () {
@@ -74,8 +78,13 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
   }
 
   public void query () throws Error {
+    send_queued = false;
     new GlobalRoutine (vm, "query")
       .exec ();
+
+    // Without an outgoing packet the response timer would never start.
+    if (!send_queued)
+      throw new LuaError.RUNTIME_ERROR ("query() did not call gsw.send()");
   }
 
   public override void process_response (uint8[] data) throws Error {

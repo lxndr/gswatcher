@@ -33,6 +33,37 @@ msgstr ""
 "impossible de récupérer la valeur de la table Lua sous la clé '%s' : type "
 "'%s' non supporté"
 
+#: src/core/transport/net-transport.vala:57
+#, c-format
+msgid "No IPv4 address was found for “%s”."
+msgstr "Aucune adresse IPv4 trouvée pour « %s »."
+
+#: src/core/transport/udp-transport-manager.vala:52
+msgid "The local UDP port changed during the query."
+msgstr "Le port UDP local a changé pendant la requête."
+
+#: src/core/transport/udp-transport-manager.vala:73
+#, c-format
+msgid "Could not open local UDP port %u. The port is already in use."
+msgstr "Impossible d’ouvrir le port UDP local %u. Ce port est déjà utilisé."
+
+#: src/core/transport/udp-transport-manager.vala:76
+#, c-format
+msgid "Could not open local UDP port %u. %s"
+msgstr "Impossible d’ouvrir le port UDP local %u. %s"
+
+#: src/core/client.vala:172
+msgid "No query protocols are available."
+msgstr "Aucun protocole n’est disponible pour interroger le serveur."
+
+#: src/core/client.vala:202
+msgid ""
+"The server replied, but none of the supported protocols recognized its "
+"response."
+msgstr ""
+"Le serveur a répondu, mais aucun des protocoles pris en charge n’a reconnu "
+"sa réponse."
+
 #: src/core/client.vala:281
 msgid "Connected"
 msgstr "Connecté"
@@ -44,6 +75,82 @@ msgstr "Déconnecté"
 #: src/core/client.vala:290
 msgid "Authenticated"
 msgstr "Authentifié"
+
+#: src/core/querier-manager.vala:70
+#, c-format
+msgid "The %s query protocol is unavailable."
+msgstr "Le protocole d’interrogation %s n’est pas disponible."
+
+#: src/core/querier-manager.vala:74
+#, c-format
+msgid "The %s transport is unavailable for the %s query protocol."
+msgstr ""
+"Le transport %s n’est pas disponible pour le protocole d’interrogation %s."
+
+#: src/core/querier.vala:117
+#, c-format
+msgid "Could not prepare a %s query for this server."
+msgstr "Impossible de préparer une requête %s pour ce serveur."
+
+#: src/core/querier.vala:157
+#, c-format
+msgid "Could not resolve “%s”. Check the server address."
+msgstr "Impossible de résoudre le nom « %s ». Vérifiez l’adresse du serveur."
+
+#: src/core/querier.vala:159
+#, c-format
+msgid "Could not resolve “%s”. The DNS service is temporarily unavailable."
+msgstr ""
+"Impossible de résoudre le nom « %s ». Le service DNS est temporairement "
+"indisponible."
+
+#: src/core/querier.vala:161
+#, c-format
+msgid "Could not resolve “%s”. %s"
+msgstr "Impossible de résoudre le nom « %s ». %s"
+
+#: src/core/querier.vala:166
+msgid "The network is unreachable. Check your network connection."
+msgstr "Le réseau est inaccessible. Vérifiez votre connexion réseau."
+
+#: src/core/querier.vala:168
+#, c-format
+msgid "Could not reach %s."
+msgstr "Impossible de joindre %s."
+
+#: src/core/querier.vala:170
+#, c-format
+msgid "Connection to %s:%u was refused."
+msgstr "La connexion à %s:%u a été refusée."
+
+#: src/core/querier.vala:172
+#, c-format
+msgid "Permission to send a query to %s:%u was denied."
+msgstr "Vous n’avez pas l’autorisation d’envoyer une requête à %s:%u."
+
+#: src/core/querier.vala:174
+#, c-format
+msgid "Could not query %s:%u. %s"
+msgstr "Impossible d’interroger %s:%u. %s"
+
+#: src/core/querier.vala:244
+#, c-format
+msgid "No response from %s:%u within %u seconds."
+msgstr "Le serveur %s:%u n’a pas répondu dans le délai de %u secondes."
+
+#: src/core/querier.vala:247
+#, c-format
+msgid "The server returned an invalid %s response."
+msgstr "La réponse du serveur n’est pas conforme au protocole %s."
+
+#: src/core/querier.vala:250
+msgid "The server replied, but its response was incomplete."
+msgstr "La réponse du serveur est incomplète."
+
+#: src/core/querier.vala:253
+#, c-format
+msgid "Could not process the server response using the %s protocol."
+msgstr "Impossible de traiter la réponse du serveur avec le protocole %s."
 
 #: src/ui/about.vala:73
 msgid "IP to location data provided by MaxMind"

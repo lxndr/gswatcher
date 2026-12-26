@@ -31,6 +31,35 @@ msgid ""
 "failed to retrieve value from Lua table under key '%s': unsupported type '%s'"
 msgstr "未能从 Lua 表中获取键 '%s' 的值：不支持的类型 '%s'"
 
+#: src/core/transport/net-transport.vala:57
+#, c-format
+msgid "No IPv4 address was found for “%s”."
+msgstr "未找到“%s”的 IPv4 地址。"
+
+#: src/core/transport/udp-transport-manager.vala:52
+msgid "The local UDP port changed during the query."
+msgstr "查询期间本地 UDP 端口已更改。"
+
+#: src/core/transport/udp-transport-manager.vala:73
+#, c-format
+msgid "Could not open local UDP port %u. The port is already in use."
+msgstr "无法打开本地 UDP 端口 %u。该端口已被占用。"
+
+#: src/core/transport/udp-transport-manager.vala:76
+#, c-format
+msgid "Could not open local UDP port %u. %s"
+msgstr "无法打开本地 UDP 端口 %u。%s"
+
+#: src/core/client.vala:172
+msgid "No query protocols are available."
+msgstr "没有可用的查询协议。"
+
+#: src/core/client.vala:202
+msgid ""
+"The server replied, but none of the supported protocols recognized its "
+"response."
+msgstr "服务器已响应，但现有查询协议都无法识别返回的数据。"
+
 #: src/core/client.vala:281
 msgid "Connected"
 msgstr "已连接"
@@ -42,6 +71,79 @@ msgstr "已断开连接"
 #: src/core/client.vala:290
 msgid "Authenticated"
 msgstr "已认证"
+
+#: src/core/querier-manager.vala:70
+#, c-format
+msgid "The %s query protocol is unavailable."
+msgstr "%s 查询协议不可用。"
+
+#: src/core/querier-manager.vala:74
+#, c-format
+msgid "The %s transport is unavailable for the %s query protocol."
+msgstr "传输协议 %s 不可用，无法执行 %s 查询。"
+
+#: src/core/querier.vala:117
+#, c-format
+msgid "Could not prepare a %s query for this server."
+msgstr "无法为此服务器准备 %s 查询。"
+
+#: src/core/querier.vala:157
+#, c-format
+msgid "Could not resolve “%s”. Check the server address."
+msgstr "无法解析主机名“%s”。请检查服务器地址。"
+
+#: src/core/querier.vala:159
+#, c-format
+msgid "Could not resolve “%s”. The DNS service is temporarily unavailable."
+msgstr "无法解析主机名“%s”。DNS 服务暂时不可用。"
+
+#: src/core/querier.vala:161
+#, c-format
+msgid "Could not resolve “%s”. %s"
+msgstr "无法解析主机名“%s”。%s"
+
+#: src/core/querier.vala:166
+msgid "The network is unreachable. Check your network connection."
+msgstr "无法访问网络。请检查网络连接。"
+
+#: src/core/querier.vala:168
+#, c-format
+msgid "Could not reach %s."
+msgstr "无法访问主机 %s。"
+
+#: src/core/querier.vala:170
+#, c-format
+msgid "Connection to %s:%u was refused."
+msgstr "%s:%u 拒绝了连接。"
+
+#: src/core/querier.vala:172
+#, c-format
+msgid "Permission to send a query to %s:%u was denied."
+msgstr "无权向 %s:%u 发送查询请求。"
+
+#: src/core/querier.vala:174
+#, c-format
+msgid "Could not query %s:%u. %s"
+msgstr "无法查询 %s:%u。%s"
+
+#: src/core/querier.vala:244
+#, c-format
+msgid "No response from %s:%u within %u seconds."
+msgstr "服务器 %s:%u 未在 %u 秒内响应。"
+
+#: src/core/querier.vala:247
+#, c-format
+msgid "The server returned an invalid %s response."
+msgstr "服务器返回的响应不符合 %s 协议。"
+
+#: src/core/querier.vala:250
+msgid "The server replied, but its response was incomplete."
+msgstr "服务器返回的数据不完整。"
+
+#: src/core/querier.vala:253
+#, c-format
+msgid "Could not process the server response using the %s protocol."
+msgstr "无法使用 %s 协议处理服务器的响应。"
 
 #: src/ui/about.vala:73
 msgid "IP to location data provided by MaxMind"

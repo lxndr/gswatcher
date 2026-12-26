@@ -146,15 +146,15 @@ class ServerList : Widget {
 
   [GtkCallback]
   private string format_server_name (string? server_name_markup, string? server_name, string address) {
-    if (server_name_markup != null) {
+    if (server_name_markup != null && server_name_markup.length > 0) {
       return server_name_markup;
     }
 
-    if (server_name != null) {
+    if (server_name != null && server_name.length > 0) {
       return Markup.escape_text (server_name);
     }
 
-    return address;
+    return Markup.escape_text (address);
   }
 
   [GtkCallback]

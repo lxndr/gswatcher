@@ -23,7 +23,22 @@ private int script_count = 0;
 public static int main (string[] args) {
   Environment.set_variable ("GSW_PROTOCOLS_DIR", "../data/protocols", true);
 
-  Test.init (ref args);
+  Test.init (ref args, "isolate_dirs");
+
+  Test.add_func ("/core/protocol/query/no_packet", () => {
+    string? path = null;
+    try {
+      path = write_protocol_script ("function query() end\n");
+      var protocol = new QueryLuaProtocol (path);
+      protocol.query ();
+      assert_not_reached ();
+    } catch (Error err) {
+      assert_true (err is LuaError.RUNTIME_ERROR);
+    } finally {
+      if (path != null)
+        FileUtils.remove (path);
+    }
+  });
 
   Test.add_func ("/core/protocol/lua_protocol/base_loaders_are_unavailable", () => {
     assert_loads_protocol (
@@ -97,6 +112,65 @@ public static int main (string[] args) {
     );
   });
 
+  Test.add_func ("/core/protocol/lua_protocol/failed_require_releases_protocol", () => {
+    string? path = null;
+    try {
+      var dir = Path.build_filename (Environment.get_user_data_dir (), Environment.get_prgname (), "protocols");
+      assert_cmpint (DirUtils.create_with_parents (dir, 0700), EQ, 0);
+      FileUtils.set_contents (Path.build_filename (dir, "syntax.lua"), "return (");
+      FileUtils.set_contents (Path.build_filename (dir, "runtime.lua"), "error('module failed')");
+      FileUtils.set_contents (Path.build_filename (dir, "nonstring.lua"), "error({})");
+      path = write_protocol_script (
+        """
+        assert(not pcall(require, {}))
+        local function check_failure(name, expected)
+          -- A failed load must not leave a cached module behind.
+          for i = 1, 2 do
+            local ok, message = pcall(require, name)
+            assert(not ok and message:find(expected, 1, true), message)
+          end
+        end
+        check_failure("../outside", "invalid module name")
+        check_failure("missing", "not found")
+        check_failure("syntax", "failed to load module 'syntax'")
+        check_failure("runtime", "module failed")
+        check_failure("nonstring", "unknown Lua error")
+        """
+      );
+      assert_released (new DummyLuaProtocol (path));
+    } catch (Error err) {
+      assert_no_error (err);
+    } finally {
+      if (path != null)
+        FileUtils.remove (path);
+    }
+  });
+
+  Test.add_func ("/core/protocol/lua_protocol/invalid_arguments_release_protocol", () => {
+    string? path = null;
+    try {
+      path = write_protocol_script (
+        """
+        assert(not pcall(gsw.send, {}))
+        if gsw.sinfo then
+          assert(not pcall(gsw.sinfo, false))
+          assert(not pcall(gsw.plist, false, {}))
+          assert(not pcall(gsw.plist, {}, false))
+        else
+          assert(not pcall(gsw.response, {}))
+        end
+        """
+      );
+      assert_released (new QueryLuaProtocol (path));
+      assert_released (new ConsoleLuaProtocol (path));
+    } catch (Error err) {
+      assert_no_error (err);
+    } finally {
+      if (path != null)
+        FileUtils.remove (path);
+    }
+  });
+
   Test.add_func ("/core/protocol/lua_protocol/require_rejects_traversal", () => {
     assert_loads_protocol (
       """
@@ -124,6 +198,12 @@ public static int main (string[] args) {
 
   Test.run ();
   return 0;
+}
+
+private void assert_released (owned LuaProtocol protocol) {
+  var weak_protocol = WeakRef (protocol);
+  protocol = null;
+  assert_null (weak_protocol.get ());
 }
 
 private void assert_loads_protocol (string script) {

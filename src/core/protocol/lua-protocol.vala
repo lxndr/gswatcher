@@ -27,6 +27,11 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
   public string script_path { get; construct; }
 
   protected LuaEx vm = new LuaEx ();
+
+  // gsw.send() sets this immediately because the data_send signal is deferred.
+  // QueryLuaProtocol resets it before each query() to detect scripts that queue no packet.
+  protected bool send_queued;
+
   private Gee.List<Source> callback_sources = new Gee.LinkedList<Source>();
   private Gee.List<File> module_dirs = new Gee.ArrayList<File> ();
 
@@ -47,17 +52,25 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
     return self;
   }
 
+  // Lua argument checks and vm.error() can jump past Vala's cleanup.
+  // Keep these callbacks free of owned locals and allocate closures in helpers.
   private static int lua_send (LuaEx vm) {
-    var proto = get_this_pointer (vm);
-    var data = vm.l_check_buffer (1);
-    proto.enqueue_callback (() => proto.data_send (data));
+    unowned uint8[] data = vm.l_check_buffer (1);
+    get_this_pointer (vm).enqueue_send (data);
     return 0;
   }
 
+  private void enqueue_send (owned uint8[] data) {
+    send_queued = true;
+    enqueue_callback (() => data_send (data));
+  }
+
   private static int lua_require (LuaEx vm) {
-    var proto = get_this_pointer (vm);
-    var module_name = vm.l_check_string (1);
-    return proto.require_module (module_name);
+    unowned string module_name = vm.l_check_string (1);
+    if (!get_this_pointer (vm).try_require_module (module_name))
+      return vm.error ();
+
+    return 1;
   }
 
   public bool init (Cancellable? cancellable = null) throws Error {
@@ -110,14 +123,16 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
     register_gsw_functions (funcs);
   }
 
-  private int require_module (string module_name) {
+  // Leave the module or its error message on the stack. Returning normally
+  // releases all owned values before lua_require raises the Lua error.
+  private bool try_require_module (string module_name) {
     var initial_top = vm.get_top ();
     var relative_path = module_name_to_path (module_name);
 
     if (relative_path == null) {
       vm.set_top (initial_top);
       vm.push_string ("invalid module name '%s'".printf (module_name));
-      return vm.error ();
+      return false;
     }
 
     vm.get_field (Lua.PseudoIndex.REGISTRY, REQUIRE_CACHE_KEY);
@@ -127,7 +142,7 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
 
     if (cached_type != Lua.Type.NIL && cached_type != Lua.Type.NONE) {
       vm.remove (-2);
-      return 1;
+      return true;
     }
 
     vm.pop (1);
@@ -137,30 +152,22 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
     if (module_path == null) {
       vm.set_top (initial_top);
       vm.push_string ("module '%s' not found".printf (module_name));
-      return vm.error ();
+      return false;
     }
 
     vm.push_boolean (true);
     vm.set_field (cache_idx, module_name);
 
     var status = vm.l_load_file (module_path);
+    if (status == Lua.Status.OK)
+      status = vm.pcall (0, 1, 0);
 
     if (status != Lua.Status.OK) {
-      var message = vm.to_string (-1).make_valid ();
+      var message = vm.to_string (-1)?.make_valid () ?? "unknown Lua error";
       clear_module_cache (cache_idx, module_name);
       vm.set_top (initial_top);
       vm.push_string ("failed to load module '%s': %s".printf (module_name, message));
-      return vm.error ();
-    }
-
-    status = vm.pcall (0, 1, 0);
-
-    if (status != Lua.Status.OK) {
-      var message = vm.to_string (-1).make_valid ();
-      clear_module_cache (cache_idx, module_name);
-      vm.set_top (initial_top);
-      vm.push_string ("failed to load module '%s': %s".printf (module_name, message));
-      return vm.error ();
+      return false;
     }
 
     if (vm.is_nil (-1)) {
@@ -172,7 +179,7 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
     vm.set_field (cache_idx, module_name);
     vm.remove (-2);
 
-    return 1;
+    return true;
   }
 
   private void clear_module_cache (int cache_idx, string module_name) {

@@ -18,6 +18,12 @@
 
 namespace Gsw {
 
+public errordomain NetTransportError {
+  NO_IPV4,
+  LOCAL_PORT_IN_USE,
+  LOCAL_PORT_FAILED,
+}
+
 public abstract class NetTransport : Transport {
   public string host { get; construct; }
   public uint16 port { get; construct; }
@@ -38,14 +44,17 @@ public abstract class NetTransport : Transport {
 
   protected async void resolve () throws Error {
     var resolver = Resolver.get_default ();
-    var addresses = yield resolver.lookup_by_name_with_flags_async (host, IPV4_ONLY, cancellable);
-  
-    if (addresses.length () == 0)
-      throw new IOError.NOT_FOUND ("no address found"); // TODO: handle
+    var addresses = yield resolver.lookup_by_name_async (host, cancellable);
 
-    var address = addresses.nth_data (0);
-    saddr = new InetSocketAddress (address, port);
-    resolved (saddr.address.to_string ());
+    foreach (var address in addresses) {
+      if (address.family == SocketFamily.IPV4) {
+        saddr = new InetSocketAddress (address, port);
+        resolved (address.to_string ());
+        return;
+      }
+    }
+
+    throw new NetTransportError.NO_IPV4 (_("No IPv4 address was found for “%s”."), host);
   }
 }
 

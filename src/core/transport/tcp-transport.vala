@@ -64,13 +64,14 @@ class TcpTransport : NetTransport {
       if (socket_source != null)
         socket_source.destroy ();
 
-      if (cancellable != null && !cancellable.is_cancelled ())
-        cancellable.cancel ();
-
       if (socket != null)
         socket.close ();
     } catch (Error err) {
-      log (Config.LOG_DOMAIN, LEVEL_ERROR, err.message);
+      log (Config.LOG_DOMAIN, LEVEL_WARNING, "%s", err.message);
+    } finally {
+      socket_source = null;
+      socket = null;
+      output_buffer.set_size (0);
     }
   }
 
@@ -78,15 +79,28 @@ class TcpTransport : NetTransport {
     if (socket_source != null)
       socket_source.destroy ();
 
-    socket_source = socket.create_source (condition, cancellable);
-    socket_source.set_callback (on_socket_event);
-    socket_source.attach ();
+    socket_source = watch_socket (this, condition);
+  }
+
+  // Keep this helper static so the callback can't implicitly capture this.
+  // The transport owns the source, so the callback uses an unowned reference
+  // back to the transport to avoid a cycle that would prevent socket cleanup.
+  private static SocketSource watch_socket (TcpTransport transport, IOCondition condition) {
+    unowned var owner = transport;
+    var source = transport.socket.create_source (condition, transport.cancellable);
+    source.set_callback ((sock, cond) => owner.on_socket_event (sock, cond, condition == OUT));
+    source.attach ();
+    return source;
   }
 
   private void send_pending_data () {
     try {
-      socket.send (output_buffer.data, cancellable);
+      var written = socket.send (output_buffer.data, cancellable);
+      if (written != output_buffer.len)
+        throw new IOError.FAILED ("incomplete TCP write");
+
       output_buffer.set_size (0);
+      data_sent ();
     } catch (Error err) {
       on_error (err);
     }
@@ -109,15 +123,11 @@ class TcpTransport : NetTransport {
     }
   }
 
-  private bool on_socket_event (Socket socket, IOCondition cond) {
+  private bool on_socket_event (Socket socket, IOCondition cond, bool connecting) {
     try {
-      if (HUP in cond)
-        throw new IOError.FAILED ("socket has hung up");
-
-      if (ERR in cond)
-        throw new IOError.FAILED ("socket error has occurred");
-
-      if (OUT in cond) {
+      // A refused connection can report OUT, HUP and ERR together.
+      // Read the socket's actual error before falling back to a generic one.
+      if (connecting) {
         if (socket.check_connect_result ()) {
           connected ();
           setup_socket_source (IN);
@@ -125,6 +135,12 @@ class TcpTransport : NetTransport {
           return Source.REMOVE;
         }
       }
+
+      if (HUP in cond)
+        throw new IOError.FAILED ("socket has hung up");
+
+      if (ERR in cond)
+        throw new IOError.FAILED ("socket error has occurred");
 
       if (IN in cond) {
         var size = socket.get_available_bytes ();
@@ -141,14 +157,14 @@ class TcpTransport : NetTransport {
 
       return Source.CONTINUE;
     } catch (Error err) {
-      error (err);
+      on_error (err);
       return Source.REMOVE;
     }
   }
 
   private void on_error (Error err) {
-    error (err);
     close_socket ();
+    error (err);
   }
 }
 

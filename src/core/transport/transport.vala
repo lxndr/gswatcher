@@ -23,6 +23,7 @@ public abstract class Transport : Object {
   public signal void connected ();
   public signal void disconnected ();
   public signal void authenticated ();
+  public signal void data_sent ();
   public signal void data_received (uint8[] data);
   public signal void error (Error error);
 

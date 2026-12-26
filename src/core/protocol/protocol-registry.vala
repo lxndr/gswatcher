@@ -47,16 +47,17 @@ public class ProtocolRegistry : Object {
     protocols.set (desc.id, desc);
   }
 
-  public Protocol? create (string id) throws Error {
-    if (!protocols.has_key (id)) {
-      log (Config.LOG_DOMAIN, LEVEL_ERROR, "unknown protocol '%s'", id);
-      return null;
-    }
+  internal ProtocolDesc? lookup (string id) {
+    return protocols[id];
+  }
 
-    var desc = protocols[id];
+  public Protocol? create (string id) throws Error {
+    var desc = lookup (id);
+    if (desc == null)
+      return null;
+
     var protocol = (Protocol) Object.new_with_properties (desc.class_type, desc.class_params, desc.class_values);
-    protocol.init ();
-    return protocol;
+    return protocol.init () ? protocol : null;
   }
 }
 

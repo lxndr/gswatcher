@@ -46,11 +46,34 @@ public class QuerierManager : Object {
     update_timer ();
   }
 
-  public Querier create_querier (Server server, string protocol_id) throws Error {
-    var protocol = protocol_registry.create (protocol_id);
-    var transport = transport_registry.create_net_transport (protocol.info.transport, server.host, server.qport);
+  ~QuerierManager () {
+    if (timer_source != 0)
+      Source.remove (timer_source);
 
-    var querier = new Querier (server, (QueryProtocol) protocol, transport, game_db);
+    // A client may release its manager before its remaining detection probes.
+    foreach (var querier in queriers)
+      querier.weak_unref ((WeakNotify) remove_querier);
+  }
+
+  public Querier create_querier (Server server, string protocol_id) throws Error {
+    var desc = protocol_registry.lookup (protocol_id);
+    QueryProtocol? protocol = null;
+    if (desc != null && desc.feature == QUERY) {
+      try {
+        protocol = protocol_registry.create (protocol_id) as QueryProtocol;
+      } catch (Error err) {
+        log (Config.LOG_DOMAIN, LEVEL_DEBUG, "failed to initialize protocol '%s': %s", protocol_id, err.message);
+      }
+    }
+
+    if (protocol == null || protocol.info == null || protocol.info.feature != QUERY)
+      throw new QuerierError.SETUP (_("The %s query protocol is unavailable."), desc?.name ?? protocol_id);
+
+    var transport = transport_registry.create_net_transport (protocol.info.transport, server.host, server.qport);
+    if (transport == null)
+      throw new QuerierError.SETUP (_("The %s transport is unavailable for the %s query protocol."), protocol.info.transport, protocol.info.name);
+
+    var querier = new Querier (server, protocol, transport, game_db);
     querier.weak_ref ((WeakNotify) remove_querier);
     queriers.add (querier);
 
@@ -71,17 +94,32 @@ public class QuerierManager : Object {
     }
 
     if (!paused && queriers.size > 0) {
-      timer_source = Timeout.add (update_interval, () => {
-        update_tick ();
-        return Source.CONTINUE;
-      });
-
+      timer_source = start_update_timer (this);
       log (Config.LOG_DOMAIN, LEVEL_DEBUG, "update timer started with interval %u ms", update_interval);
     }
   }
 
+  // The polling source must not keep the manager alive after its clients leave.
+  private static uint start_update_timer (QuerierManager manager) {
+    unowned var owner = manager;
+    return Timeout.add (manager.update_interval, () => {
+      owner.update_tick ();
+      return Source.CONTINUE;
+    });
+  }
+
   private void update_tick () {
+    // Wait for all probes of a server to finish before starting a new round.
+    var pending_servers = new HashSet<Server> ();
     foreach (var querier in queriers) {
+      if (querier.pending)
+        pending_servers.add (querier.server);
+    }
+
+    foreach (var querier in queriers) {
+      if (pending_servers.contains (querier.server))
+        continue;
+
       log (Config.LOG_DOMAIN, LEVEL_DEBUG, "querying %s:%d", querier.server.host, querier.server.qport);
       querier.query ();
     }

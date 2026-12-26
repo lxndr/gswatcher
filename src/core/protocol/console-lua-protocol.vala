@@ -25,10 +25,13 @@ public class ConsoleLuaProtocol : LuaProtocol, ConsoleProtocol {
   }
 
   private static int lua_response (LuaEx vm) {
-    var proto = (ConsoleLuaProtocol) LuaProtocol.get_this_pointer (vm);
-    var resp = vm.l_check_string (1);
-    proto.enqueue_callback (() => proto.response (resp));
+    unowned string resp = vm.l_check_string (1);
+    ((ConsoleLuaProtocol) get_this_pointer (vm)).enqueue_response (resp);
     return 0;
+  }
+
+  private void enqueue_response (owned string resp) {
+    enqueue_callback (() => response (resp));
   }
 
   protected override void register_globals () {

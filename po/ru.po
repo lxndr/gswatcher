@@ -32,6 +32,36 @@ msgid ""
 msgstr ""
 "ошибка чтения значения Lua таблицы с ключом '%s': тип '%s' не поддерживается"
 
+#: src/core/transport/net-transport.vala:57
+#, c-format
+msgid "No IPv4 address was found for “%s”."
+msgstr "Для узла «%s» не найден IPv4-адрес."
+
+#: src/core/transport/udp-transport-manager.vala:52
+msgid "The local UDP port changed during the query."
+msgstr "Во время опроса сервера изменился локальный UDP-порт."
+
+#: src/core/transport/udp-transport-manager.vala:73
+#, c-format
+msgid "Could not open local UDP port %u. The port is already in use."
+msgstr "Не удалось открыть локальный UDP-порт %u. Порт уже занят."
+
+#: src/core/transport/udp-transport-manager.vala:76
+#, c-format
+msgid "Could not open local UDP port %u. %s"
+msgstr "Не удалось открыть локальный UDP-порт %u. %s"
+
+#: src/core/client.vala:172
+msgid "No query protocols are available."
+msgstr "Нет доступных протоколов для опроса сервера."
+
+#: src/core/client.vala:202
+msgid ""
+"The server replied, but none of the supported protocols recognized its "
+"response."
+msgstr ""
+"Сервер ответил, но ни один из поддерживаемых протоколов не распознал ответ."
+
 #: src/core/client.vala:281
 msgid "Connected"
 msgstr "Подключен"
@@ -43,6 +73,80 @@ msgstr "Отключен"
 #: src/core/client.vala:290
 msgid "Authenticated"
 msgstr "Авторизован"
+
+#: src/core/querier-manager.vala:70
+#, c-format
+msgid "The %s query protocol is unavailable."
+msgstr "Протокол опроса %s недоступен."
+
+#: src/core/querier-manager.vala:74
+#, c-format
+msgid "The %s transport is unavailable for the %s query protocol."
+msgstr "Транспортный протокол %s недоступен для запросов по протоколу %s."
+
+#: src/core/querier.vala:117
+#, c-format
+msgid "Could not prepare a %s query for this server."
+msgstr "Не удалось подготовить запрос к серверу по протоколу %s."
+
+#: src/core/querier.vala:157
+#, c-format
+msgid "Could not resolve “%s”. Check the server address."
+msgstr "Не удалось определить IP-адрес узла «%s». Проверьте адрес сервера."
+
+#: src/core/querier.vala:159
+#, c-format
+msgid "Could not resolve “%s”. The DNS service is temporarily unavailable."
+msgstr ""
+"Не удалось определить IP-адрес узла «%s». Служба DNS временно недоступна."
+
+#: src/core/querier.vala:161
+#, c-format
+msgid "Could not resolve “%s”. %s"
+msgstr "Не удалось определить IP-адрес узла «%s». %s"
+
+#: src/core/querier.vala:166
+msgid "The network is unreachable. Check your network connection."
+msgstr "Сеть недоступна. Проверьте подключение к сети."
+
+#: src/core/querier.vala:168
+#, c-format
+msgid "Could not reach %s."
+msgstr "Узел %s недоступен."
+
+#: src/core/querier.vala:170
+#, c-format
+msgid "Connection to %s:%u was refused."
+msgstr "Подключение к %s:%u отклонено."
+
+#: src/core/querier.vala:172
+#, c-format
+msgid "Permission to send a query to %s:%u was denied."
+msgstr "Нет прав на отправку запроса на %s:%u."
+
+#: src/core/querier.vala:174
+#, c-format
+msgid "Could not query %s:%u. %s"
+msgstr "Не удалось опросить сервер %s:%u. %s"
+
+#: src/core/querier.vala:244
+#, c-format
+msgid "No response from %s:%u within %u seconds."
+msgstr "Сервер %s:%u не ответил за %u секунд."
+
+#: src/core/querier.vala:247
+#, c-format
+msgid "The server returned an invalid %s response."
+msgstr "Ответ сервера не соответствует протоколу %s."
+
+#: src/core/querier.vala:250
+msgid "The server replied, but its response was incomplete."
+msgstr "Получен неполный ответ от сервера."
+
+#: src/core/querier.vala:253
+#, c-format
+msgid "Could not process the server response using the %s protocol."
+msgstr "Не удалось обработать ответ сервера по протоколу %s."
 
 #: src/ui/about.vala:73
 msgid "IP to location data provided by MaxMind"

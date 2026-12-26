@@ -76,13 +76,7 @@ class ServerInfo : Widget {
 
   [GtkCallback]
   private string? format_error (Error? error) {
-    if (error == null)
-      return null;
-
-    if (error is QuerierError.TIMEOUT)
-      return _("Timed out");
-
-    return  error.message;
+    return error?.message;
   }
 }
 

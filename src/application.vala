@@ -83,8 +83,8 @@ class Application : Adw.Application {
     base.startup ();
 
     // udp transport manager
-    udp_transport_manager.error.connect((err) => {
-      log (Config.LOG_DOMAIN, LEVEL_ERROR, err.message);
+    udp_transport_manager.error.connect ((err) => {
+      log (Config.LOG_DOMAIN, LEVEL_WARNING, "%s", err.message);
     });
 
     // transports

@@ -14,7 +14,7 @@ msgstr ""
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
 #: src/core/geo-location-resolver/maxmind-location-resolver.vala:40
@@ -31,6 +31,35 @@ msgid ""
 "failed to retrieve value from Lua table under key '%s': unsupported type '%s'"
 msgstr ""
 
+#: src/core/transport/net-transport.vala:57
+#, c-format
+msgid "No IPv4 address was found for “%s”."
+msgstr ""
+
+#: src/core/transport/udp-transport-manager.vala:52
+msgid "The local UDP port changed during the query."
+msgstr ""
+
+#: src/core/transport/udp-transport-manager.vala:73
+#, c-format
+msgid "Could not open local UDP port %u. The port is already in use."
+msgstr ""
+
+#: src/core/transport/udp-transport-manager.vala:76
+#, c-format
+msgid "Could not open local UDP port %u. %s"
+msgstr ""
+
+#: src/core/client.vala:172
+msgid "No query protocols are available."
+msgstr ""
+
+#: src/core/client.vala:202
+msgid ""
+"The server replied, but none of the supported protocols recognized its "
+"response."
+msgstr ""
+
 #: src/core/client.vala:281
 msgid "Connected"
 msgstr ""
@@ -41,6 +70,79 @@ msgstr ""
 
 #: src/core/client.vala:290
 msgid "Authenticated"
+msgstr ""
+
+#: src/core/querier-manager.vala:70
+#, c-format
+msgid "The %s query protocol is unavailable."
+msgstr ""
+
+#: src/core/querier-manager.vala:74
+#, c-format
+msgid "The %s transport is unavailable for the %s query protocol."
+msgstr ""
+
+#: src/core/querier.vala:117
+#, c-format
+msgid "Could not prepare a %s query for this server."
+msgstr ""
+
+#: src/core/querier.vala:157
+#, c-format
+msgid "Could not resolve “%s”. Check the server address."
+msgstr ""
+
+#: src/core/querier.vala:159
+#, c-format
+msgid "Could not resolve “%s”. The DNS service is temporarily unavailable."
+msgstr ""
+
+#: src/core/querier.vala:161
+#, c-format
+msgid "Could not resolve “%s”. %s"
+msgstr ""
+
+#: src/core/querier.vala:166
+msgid "The network is unreachable. Check your network connection."
+msgstr ""
+
+#: src/core/querier.vala:168
+#, c-format
+msgid "Could not reach %s."
+msgstr ""
+
+#: src/core/querier.vala:170
+#, c-format
+msgid "Connection to %s:%u was refused."
+msgstr ""
+
+#: src/core/querier.vala:172
+#, c-format
+msgid "Permission to send a query to %s:%u was denied."
+msgstr ""
+
+#: src/core/querier.vala:174
+#, c-format
+msgid "Could not query %s:%u. %s"
+msgstr ""
+
+#: src/core/querier.vala:244
+#, c-format
+msgid "No response from %s:%u within %u seconds."
+msgstr ""
+
+#: src/core/querier.vala:247
+#, c-format
+msgid "The server returned an invalid %s response."
+msgstr ""
+
+#: src/core/querier.vala:250
+msgid "The server replied, but its response was incomplete."
+msgstr ""
+
+#: src/core/querier.vala:253
+#, c-format
+msgid "Could not process the server response using the %s protocol."
 msgstr ""
 
 #: src/ui/about.vala:73
