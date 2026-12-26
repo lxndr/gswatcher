@@ -45,22 +45,15 @@ public class GameDb : Object {
   private Gee.List<Waiter> waiters = new Gee.ArrayList<Waiter> ();
 
   /**
-   * Adds a game definition. A second generic definition for the same
-   * protocol is rejected with a warning; the first one wins.
+   * The first definition wins for each ID and for each generic protocol.
    */
-  public void add_game (Game game) {
-    if (game.is_generic) {
-      if (generics.has_key (game.protocol)) {
-        log (Config.LOG_DOMAIN, LEVEL_WARNING,
-             "duplicate generic game definition '%s' for protocol '%s' ('%s' is already registered)",
-             game.id, game.protocol, generics[game.protocol].id);
-        return;
-      }
-
-      generics[game.protocol] = game;
-    }
+  internal void add_game (Game game) {
+    if (games.has_key (game.id) || (game.is_generic && generics.has_key (game.protocol)))
+      return;
 
     games[game.id] = game;
+    if (game.is_generic)
+      generics[game.protocol] = game;
   }
 
   /**

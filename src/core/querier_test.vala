@@ -257,6 +257,18 @@ public static int main (string[] args) {
     }
   });
 
+  Test.add_func ("/core/Server/refresh_saved_game_id", () => {
+    Gee.ArrayList<FakeTransport> probes;
+    var server = make_server ({ "test" }, out probes, "test");
+    server.sinfo.game_id = "saved-game";
+    server.game_db.add_game (new Game ("detected-game", "test"));
+
+    probes[0].reply (INVALID);
+    assert_cmpstr (server.sinfo.game_id, EQ, "saved-game");
+    probes[0].reply (COMPLETE);
+    assert_cmpstr (server.sinfo.game_id, EQ, "detected-game");
+  });
+
   Test.add_func ("/core/Server/detection", () => {
     Gee.ArrayList<FakeTransport> probes;
     var server = make_server ({ "first", "second" }, out probes);

@@ -38,13 +38,14 @@ public class ProtocolRegistry : Object {
     return arr.read_only_view;
   }
 
-  public void register (ProtocolDesc desc)
+  internal void register (ProtocolDesc desc)
     requires (desc.id != null && desc.id != "")
     requires (desc.name != null && desc.name != "")
     requires (desc.transport != null && desc.transport != "")
     requires (desc.class_type.is_a (typeof (Protocol)))
   {
-    protocols.set (desc.id, desc);
+    if (!protocols.has_key (desc.id))
+      protocols.set (desc.id, desc);
   }
 
   internal ProtocolDesc? lookup (string id) {

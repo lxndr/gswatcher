@@ -337,7 +337,7 @@ public class GlobalObject {
 
       size_t length;
       unowned string value = vm.to_lstring (-1, out length);
-      if (length == 0 || !value.validate_len (length))
+      if (!value.validate_len (length) || value.strip () == "")
         throw new LuaError.RUNTIME_ERROR ("'%s.%s' must be a non-empty UTF-8 string", path, name);
 
       return value;

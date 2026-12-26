@@ -91,6 +91,17 @@ inf.appid = 1
     }
   });
 
+  Test.add_func ("/core/GameDef/load/error/empty_identity", () => {
+    foreach (var fields in new string[] { "id=  \nprotocol=source", "id=cs\nprotocol=  " }) {
+      try {
+        GameDef.load_from_data ("[Game]\n" + fields);
+        assert_not_reached ();
+      } catch (Error err) {
+        assert_true (err is IOError.INVALID_DATA);
+      }
+    }
+  });
+
   Test.add_func ("/core/GameDef/load/error/invalid_port", () => {
     try {
       GameDef.load_from_data ("""

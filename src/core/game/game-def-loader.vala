@@ -43,10 +43,12 @@ public Game load_from_bytes (Bytes bytes) throws Error {
  * Parses a KeyFile game definition into a Game. Pure: performs no I/O.
  */
 public Game load_from_key_file (KeyFile kf) throws Error {
-  var game = new Game (
-    kf.get_value (GAME_GROUP, "id"),
-    kf.get_value (GAME_GROUP, "protocol")
-  );
+  var id = kf.get_value (GAME_GROUP, "id").strip ();
+  var protocol = kf.get_value (GAME_GROUP, "protocol").strip ();
+  if (id == "" || protocol == "")
+    throw new IOError.INVALID_DATA ("game id and protocol must be non-empty");
+
+  var game = new Game (id, protocol);
 
   foreach (var group in kf.get_groups ()) {
     switch (group) {

@@ -24,12 +24,11 @@ Game make_game (string id, string protocol, bool generic = false) {
   return game;
 }
 
-Game load_game (string ini) {
+private void load_game (GameDb db, string ini) {
   try {
-    return GameDef.load_from_data (ini);
+    db.add_game (GameDef.load_from_data (ini));
   } catch (Error err) {
     assert_no_error (err);
-    assert_not_reached ();
   }
 }
 
@@ -90,17 +89,31 @@ public static int main (string[] args) {
     assert_cmpint (resumed, EQ, 3);
   });
 
-  Test.add_func ("/core/GameDb/add_game/duplicate_generic_rejected", () => {
+  Test.add_func ("/core/GameDb/add_game/first_generic_wins", () => {
     var db = new GameDb ();
-    db.add_game (make_game ("generic-source", "source", true));
-
-    Test.expect_message (Config.LOG_DOMAIN, LEVEL_WARNING, "*duplicate generic*");
+    db.add_game (make_game ("generic", "source", true));
     db.add_game (make_game ("another-generic", "source", true));
+
+    var info = new ServerInfo ();
+    assert_true (db.resolve ("source", info, new ServerDetails ()));
+    assert_cmpstr (info.game_id, EQ, "generic");
+    assert_null (db.get_plist_fields ("another-generic"));
+  });
+
+  Test.add_func ("/core/GameDb/add_game/duplicate_id_cannot_claim_generic", () => {
+    var db = new GameDb ();
+    db.add_game (make_game ("shared", "source"));
+    db.add_game (make_game ("shared", "quake3", true));
+
+    var info = new ServerInfo ();
+    assert_false (db.resolve ("quake3", info, new ServerDetails ()));
+    assert_true (db.resolve ("source", info, new ServerDetails ()));
+    assert_cmpstr (info.game_id, EQ, "shared");
   });
 
   Test.add_func ("/core/GameDb/warn_missing_generics", () => {
     var db = new GameDb ();
-    db.add_game (make_game ("generic-source", "source", true));
+    db.add_game (make_game ("generic", "source", true));
     db.finish_loading ();
 
     var protocols = new Gee.ArrayList<string> ();
@@ -114,46 +127,46 @@ public static int main (string[] args) {
   Test.add_func ("/core/GameDb/resolve/layering", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = generic-source
+id = generic
 protocol = source
 
 [Info]
 game-name = inf["game"]
 game-mode = inf["mode"]
-"""));
+""");
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = cs2
+id = specific
 protocol = source
 
 [Match]
-inf.appid = 730
+inf.appid = 42
 
 [Info]
-game-name = "Counter-Strike 2"
-"""));
+game-name = "Specific game"
+""");
 
     db.finish_loading ();
 
     var details = new ServerDetails ();
-    details["appid"] = "730";
+    details["appid"] = "42";
     details["game"] = "from-generic";
     details["mode"] = "casual";
 
     var sinfo = new ServerInfo ();
     assert_true (db.resolve ("source", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "cs2");
-    assert_cmpstr (sinfo.game_name, EQ, "Counter-Strike 2");
+    assert_cmpstr (sinfo.game_id, EQ, "specific");
+    assert_cmpstr (sinfo.game_name, EQ, "Specific game");
     assert_cmpstr (sinfo.game_mode, EQ, "casual");
 
     // Second resolve hits the cache; must not use-after-free.
     var sinfo2 = new ServerInfo ();
     assert_true (db.resolve ("source", sinfo2, details));
-    assert_cmpstr (sinfo2.game_id, EQ, "cs2");
-    assert_cmpstr (sinfo2.game_name, EQ, "Counter-Strike 2");
+    assert_cmpstr (sinfo2.game_id, EQ, "specific");
+    assert_cmpstr (sinfo2.game_name, EQ, "Specific game");
     assert_cmpstr (sinfo2.game_mode, EQ, "casual");
   });
 
@@ -161,7 +174,7 @@ game-name = "Counter-Strike 2"
     var db = new GameDb ();
     db.add_game (make_game ("first", "gamespy"));
     db.add_game (make_game ("second", "gamespy2"));
-    db.add_game (make_game ("generic-gamespy3", "gamespy3", true));
+    db.add_game (make_game ("fallback", "gamespy3", true));
     db.finish_loading ();
 
     var details = new ServerDetails ();
@@ -172,7 +185,7 @@ game-name = "Counter-Strike 2"
     assert_true (db.resolve ("gamespy2", sinfo, details));
     assert_cmpstr (sinfo.game_id, EQ, "second");
     assert_true (db.resolve ("gamespy3", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-gamespy3");
+    assert_cmpstr (sinfo.game_id, EQ, "fallback");
     assert_false (db.resolve ("gamespy4", sinfo, details));
     assert_true (db.resolve ("gamespy", sinfo, details));
     assert_cmpstr (sinfo.game_id, EQ, "first");
@@ -181,37 +194,48 @@ game-name = "Counter-Strike 2"
   Test.add_func ("/core/GameDb/resolve/generic_only", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = generic-source
+id = generic
 protocol = source
 
 [Info]
 game-name = inf["game"]
-"""));
+server-name = coalesce(inf["name"], inf["hostname"])
+num-players = inf["count"]
+private = inf["locked"]
+""");
 
     db.finish_loading ();
 
     var details = new ServerDetails ();
     details["game"] = "Some Mod";
+    details["hostname"] = "^1Test Server";
+    details["count"] = "5";
+    details["locked"] = "1";
 
     var sinfo = new ServerInfo ();
     assert_true (db.resolve ("source", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-source");
+    assert_cmpstr (sinfo.game_id, EQ, "generic");
     assert_cmpstr (sinfo.game_name, EQ, "Some Mod");
+    assert_cmpstr (sinfo.server_name, EQ, "^1Test Server");
+    assert_null (sinfo.server_name_markup);
+    assert_cmpstr (sinfo.server_name_clean, EQ, "^1Test Server");
+    assert_cmpint (sinfo.num_players, EQ, 5);
+    assert_true (sinfo.@private);
   });
 
   Test.add_func ("/core/GameDb/resolve/no_match_no_generic", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = cs2
+id = specific
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
+inf.appid = 42
+""");
     db.finish_loading ();
 
     var details = new ServerDetails ();
@@ -224,26 +248,26 @@ inf.appid = 730
   Test.add_func ("/core/GameDb/resolve/most_specific_wins", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
 id = by-pattern
 protocol = source
 
 [Match]
-inf.appid = regex("(730)", inf["appid"])
-"""));
-    db.add_game (load_game ("""
+inf.appid = regex("(42)", inf["appid"])
+""");
+    load_game (db, """
 [Game]
 id = by-literal
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
+inf.appid = 42
+""");
     db.finish_loading ();
 
     var details = new ServerDetails ();
-    details["appid"] = "730";
+    details["appid"] = "42";
 
     var sinfo = new ServerInfo ();
     assert_true (db.resolve ("source", sinfo, details));
@@ -253,26 +277,26 @@ inf.appid = 730
   Test.add_func ("/core/GameDb/resolve/ambiguity_warns_and_resolves_by_id", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
 id = zebra
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
-    db.add_game (load_game ("""
+inf.appid = 42
+""");
+    load_game (db, """
 [Game]
 id = aardvark
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
+inf.appid = 42
+""");
     db.finish_loading ();
 
     var details = new ServerDetails ();
-    details["appid"] = "730";
+    details["appid"] = "42";
 
     Test.expect_message (null, LEVEL_WARNING, "*ambiguous game match*");
 
@@ -284,26 +308,26 @@ inf.appid = 730
   Test.add_func ("/core/GameDb/get_plist_fields/generic_fallback", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = generic-source
+id = generic
 protocol = source
 
 [Player]
 Player = player,string,main
-"""));
+""");
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = cs2
+id = specific
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
+inf.appid = 42
+""");
     db.finish_loading ();
 
-    var fields = db.get_plist_fields ("cs2");
+    var fields = db.get_plist_fields ("specific");
     assert_nonnull (fields);
     assert_cmpint (fields.size, EQ, 1);
     assert_cmpstr (fields[0].title, EQ, "Player");
@@ -312,254 +336,32 @@ inf.appid = 730
     assert_null (db.get_plist_fields (null));
   });
 
-  Test.add_func ("/core/GameDb/resolve/source_generic_baseline", () => {
-    var db = new GameDb ();
-    db.add_game (load_game ("""
-[Game]
-id = generic-source
-protocol = source
-port = 27015
-
-[Features]
-console = source-console
-
-[Info]
-game-name = inf["game"]
-game-version = inf["version"]
-server-name = inf["name"]
-server-type = inf["server_type"]
-server-os = inf["environment"]
-map = inf["map"]
-num-players = inf["num_players"]
-max-players = inf["max_players"]
-private = inf["visibility"]
-secure = inf["vac"]
-"""));
-    db.finish_loading ();
-
-    var sinfo = new ServerInfo ();
-    var details = new ServerDetails ();
-    details["game"] = "Counter-Strike: Source";
-    details["version"] = "1.0.0.24";
-    details["name"] = "Test Server";
-    details["server_type"] = "d";
-    details["environment"] = "l";
-    details["map"] = "de_dust";
-    details["num_players"] = "5";
-    details["max_players"] = "16";
-    details["visibility"] = "0";
-    details["vac"] = "1";
-
-    assert_true (db.resolve ("source", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-source");
-    assert_cmpstr (sinfo.game_name, EQ, "Counter-Strike: Source");
-    assert_cmpstr (sinfo.game_version, EQ, "1.0.0.24");
-    assert_cmpstr (sinfo.server_name, EQ, "Test Server");
-    assert_cmpstr (sinfo.server_type, EQ, "d");
-    assert_cmpstr (sinfo.server_os, EQ, "l");
-    assert_cmpstr (sinfo.map, EQ, "de_dust");
-    assert_cmpint (sinfo.num_players, EQ, 5);
-    assert_cmpint (sinfo.max_players, EQ, 16);
-    assert_false (sinfo.@private);
-    assert_true (sinfo.secure);
-  });
-
-  Test.add_func ("/core/GameDb/resolve/quake3_generic_baseline", () => {
-    var db = new GameDb ();
-    db.add_game (load_game ("""
-[Game]
-id = generic-quake3
-protocol = quake3
-port = 27960
-
-[Info]
-game-name = inf["gamename"]
-game-mode = inf["g_gametype"]
-game-version = coalesce(inf["version"], inf["shortversion"])
-server-name = coalesce(inf["sv_hostname"], inf["hostname"])
-map = inf["mapname"]
-num-players = inf["num_players"]
-max-players = coalesce(inf["sv_maxclients"], inf["maxclients"])
-private = inf["g_needpass"]
-"""));
-    db.finish_loading ();
-
-    var sinfo = new ServerInfo ();
-    var details = new ServerDetails ();
-    details["gamename"] = "unknown-mod";
-    details["g_gametype"] = "0";
-    details["version"] = "Q3 1.32b";
-    details["sv_hostname"] = "^1Red ^7Server";
-    details["mapname"] = "q3dm17";
-    details["num_players"] = "2";
-    details["sv_maxclients"] = "16";
-    details["g_needpass"] = "0";
-
-    assert_true (db.resolve ("quake3", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-quake3");
-    assert_cmpstr (sinfo.game_name, EQ, "unknown-mod");
-    assert_cmpstr (sinfo.map, EQ, "q3dm17");
-    assert_cmpint (sinfo.num_players, EQ, 2);
-    assert_cmpint (sinfo.max_players, EQ, 16);
-    assert_false (sinfo.@private);
-    assert_cmpstr (sinfo.server_name, EQ, "^1Red ^7Server");
-    assert_null (sinfo.server_name_markup);
-    assert_cmpstr (sinfo.server_name_clean, EQ, "^1Red ^7Server");
-  });
-
-  Test.add_func ("/core/GameDb/resolve/quake2_generic_baseline", () => {
-    var db = new GameDb ();
-    db.add_game (load_game ("""
-[Game]
-id = generic-quake2
-protocol = quake2
-port = 27910
-
-[Info]
-server-name = coalesce(inf["hostname"], inf["sv_hostname"])
-game-name = inf["gamename"]
-game-mode = inf["g_gametype"]
-game-version = coalesce(inf["version"], inf["shortversion"])
-map = inf["mapname"]
-num-players = inf["num_players"]
-max-players = coalesce(inf["maxclients"], inf["sv_maxclients"])
-private = inf["g_needpass"]
-"""));
-    db.finish_loading ();
-
-    var sinfo = new ServerInfo ();
-    var details = new ServerDetails ();
-    details["hostname"] = "Q2 Test Server";
-    details["gamename"] = "baseq2";
-    details["g_gametype"] = "ffa";
-    details["version"] = "3.20";
-    details["mapname"] = "q2dm1";
-    details["num_players"] = "3";
-    details["maxclients"] = "16";
-    details["g_needpass"] = "0";
-
-    assert_true (db.resolve ("quake2", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-quake2");
-    assert_cmpstr (sinfo.server_name, EQ, "Q2 Test Server");
-    assert_cmpstr (sinfo.game_name, EQ, "baseq2");
-    assert_cmpstr (sinfo.map, EQ, "q2dm1");
-    assert_cmpint (sinfo.num_players, EQ, 3);
-    assert_cmpint (sinfo.max_players, EQ, 16);
-    assert_false (sinfo.@private);
-  });
-
-  Test.add_func ("/core/GameDb/resolve/gamespy_generic_baseline", () => {
-    var db = new GameDb ();
-    db.add_game (load_game ("""
-[Game]
-id = generic-gamespy
-protocol = gamespy
-port = 7777
-
-[Info]
-server-name = inf["hostname"]
-num-players = inf["numplayers"]
-max-players = inf["maxplayers"]
-map = coalesce(inf["mapname"], inf["maptitle"])
-game-name = coalesce(inf["gamename"], inf["game_id"])
-game-version = coalesce(inf["gamever"], inf["version"])
-game-mode = coalesce(inf["gametype"], inf["gamemode"])
-private = inf["password"]
-secure = inf["sv_punkbuster"]
-"""));
-    db.finish_loading ();
-
-    var sinfo = new ServerInfo ();
-    var details = new ServerDetails ();
-    details["hostname"] = "UT Server";
-    details["numplayers"] = "4";
-    details["maxplayers"] = "16";
-    details["mapname"] = "Facing Worlds";
-    details["gamename"] = "ut";
-    details["gamever"] = "436";
-    details["gametype"] = "0";
-    details["password"] = "1";
-    details["sv_punkbuster"] = "0";
-
-    assert_true (db.resolve ("gamespy", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-gamespy");
-    assert_cmpstr (sinfo.server_name, EQ, "UT Server");
-    assert_cmpstr (sinfo.game_name, EQ, "ut");
-    assert_cmpstr (sinfo.map, EQ, "Facing Worlds");
-    assert_cmpint (sinfo.num_players, EQ, 4);
-    assert_cmpint (sinfo.max_players, EQ, 16);
-    assert_true (sinfo.@private);
-    assert_false (sinfo.secure);
-  });
-
-  Test.add_func ("/core/GameDb/resolve/ase_generic_baseline", () => {
-    var db = new GameDb ();
-    db.add_game (load_game ("""
-[Game]
-id = generic-ase
-protocol = ase
-port = 22003
-
-[Info]
-game-name = inf["game_name"]
-game-version = inf["version"]
-game-mode = inf["game_type"]
-server-name = inf["server_name"]
-map = inf["map"]
-num-players = inf["num_players"]
-max-players = inf["max_players"]
-private = inf["private"]
-"""));
-    db.finish_loading ();
-
-    var sinfo = new ServerInfo ();
-    var details = new ServerDetails ();
-    details["game_name"] = "mta";
-    details["version"] = "1.5.8";
-    details["game_type"] = "mta";
-    details["server_name"] = "MTA Test";
-    details["map"] = "San Fierro";
-    details["num_players"] = "12";
-    details["max_players"] = "32";
-    details["private"] = "0";
-
-    assert_true (db.resolve ("ase", sinfo, details));
-    assert_cmpstr (sinfo.game_id, EQ, "generic-ase");
-    assert_cmpstr (sinfo.game_name, EQ, "mta");
-    assert_cmpstr (sinfo.server_name, EQ, "MTA Test");
-    assert_cmpstr (sinfo.map, EQ, "San Fierro");
-    assert_cmpint (sinfo.num_players, EQ, 12);
-    assert_cmpint (sinfo.max_players, EQ, 32);
-    assert_false (sinfo.@private);
-  });
-
   Test.add_func ("/core/GameDb/get_feature_protocol/generic_fallback", () => {
     var db = new GameDb ();
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = generic-source
+id = generic
 protocol = source
 
 [Features]
 console = source-console
-"""));
+""");
 
-    db.add_game (load_game ("""
+    load_game (db, """
 [Game]
-id = cs2
+id = specific
 protocol = source
 
 [Match]
-inf.appid = 730
-"""));
+inf.appid = 42
+""");
     db.finish_loading ();
 
-    assert_cmpstr (db.get_feature_protocol ("cs2", ProtocolFeature.CONSOLE), EQ, "source-console");
+    assert_cmpstr (db.get_feature_protocol ("specific", ProtocolFeature.CONSOLE), EQ, "source-console");
     assert_null (db.get_feature_protocol ("unknown", ProtocolFeature.CONSOLE));
     assert_null (db.get_feature_protocol (null, ProtocolFeature.CONSOLE));
   });
 
-  Test.run ();
-  return 0;
+  return Test.run ();
 }

@@ -147,22 +147,19 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
 
     vm.pop (1);
 
-    var module_path = find_file_in_dirs (relative_path, module_dirs);
-
-    if (module_path == null) {
+    string? load_error;
+    if (!load_module (relative_path, out load_error)) {
       vm.set_top (initial_top);
-      vm.push_string ("module '%s' not found".printf (module_name));
+      vm.push_string (load_error == null
+        ? "module '%s' not found".printf (module_name)
+        : "failed to load module '%s': %s".printf (module_name, load_error));
       return false;
     }
 
     vm.push_boolean (true);
     vm.set_field (cache_idx, module_name);
 
-    var status = vm.l_load_file (module_path);
-    if (status == Lua.Status.OK)
-      status = vm.pcall (0, 1, 0);
-
-    if (status != Lua.Status.OK) {
+    if (vm.pcall (0, 1, 0) != Lua.Status.OK) {
       var message = vm.to_string (-1)?.make_valid () ?? "unknown Lua error";
       clear_module_cache (cache_idx, module_name);
       vm.set_top (initial_top);
@@ -180,6 +177,28 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
     vm.remove (-2);
 
     return true;
+  }
+
+  // Leave the first compilable module on the stack. Once execution starts
+  // it can change the VM, so runtime errors propagate to the caller.
+  private bool load_module (string relative_path, out string? load_error) {
+    load_error = null;
+    foreach (var dir in module_dirs) {
+      var path = Path.build_filename (dir.get_path (), relative_path);
+      if (!FileUtils.test (path, FileTest.IS_REGULAR))
+        continue;
+
+      if (vm.l_load_file (path) == Lua.Status.OK)
+        return true;
+
+      var reason = vm.to_string (-1)?.make_valid () ?? "unknown Lua error";
+      vm.pop (1);
+      log (Config.LOG_DOMAIN, LEVEL_DEBUG, "skipping Lua module '%s': %s", path, reason);
+      if (load_error == null)
+        load_error = reason;
+    }
+
+    return false;
   }
 
   private void clear_module_cache (int cache_idx, string module_name) {

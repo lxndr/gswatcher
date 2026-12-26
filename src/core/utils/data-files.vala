@@ -52,23 +52,26 @@ public string? find_file_in_data_dirs (string path, string? data_dir_env = null)
 }
 
 public Gee.List<File> get_app_data_dirs (string subdir, string? data_dir_env = null) {
-  var dirs = new Gee.ArrayList<File> ();
+  var dirs = new Gee.ArrayList<File> ((a, b) => a.equal (b));
   var prgname = Environment.get_prgname ();
 
   if (data_dir_env != null) {
     var env_data_dir = Environment.get_variable (data_dir_env);
 
-    if (env_data_dir != null) {
+    if (env_data_dir != null && env_data_dir != "") {
       dirs.add (File.new_for_path (env_data_dir));
     }
   }
 
-  var user_data_dir = Environment.get_user_data_dir ();
-  dirs.add (File.new_build_filename (user_data_dir, prgname, subdir));
+  var user_dir = File.new_build_filename (Environment.get_user_data_dir (), prgname, subdir);
+  if (!dirs.contains (user_dir))
+    dirs.add (user_dir);
 
-  var system_data_dirs = Environment.get_system_data_dirs ();
-  foreach (var dir in system_data_dirs)
-    dirs.add (File.new_build_filename (dir, prgname, subdir));
+  foreach (var root in Environment.get_system_data_dirs ()) {
+    var dir = File.new_build_filename (root, prgname, subdir);
+    if (!dirs.contains (dir))
+      dirs.add (dir);
+  }
 
   return dirs;
 }
@@ -79,13 +82,19 @@ public async Gee.List<File> get_app_data_files (string subdir, string? data_dir_
 
   foreach (var data_dir in data_dirs) {
     try {
-      var enumerator = yield data_dir.enumerate_children_async ("standard::*", FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+      var enumerator = yield data_dir.enumerate_children_async ("standard::name,standard::type",
+          FileQueryInfoFlags.NOFOLLOW_SYMLINKS, Priority.DEFAULT, cancellable);
 
+      // Sort only within each directory so filenames cannot override root priority.
+      var names = new Gee.ArrayList<string> ();
       FileInfo info;
-      while ((info = enumerator.next_file (null)) != null) {
-        var file = data_dir.get_child(info.get_name ());
-        files.add (file);
+      while ((info = enumerator.next_file (cancellable)) != null) {
+        if (info.get_file_type () != FileType.DIRECTORY)
+          names.add (info.get_name ());
       }
+      names.sort ((a, b) => strcmp (a, b));
+      foreach (var name in names)
+        files.add (data_dir.get_child (name));
     } catch (Error err) {
       if (err.code != IOError.NOT_FOUND)
         log (Config.LOG_DOMAIN, LEVEL_WARNING, "error reading directory %s: %s", data_dir.get_path (), err.message);

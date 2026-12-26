@@ -46,6 +46,7 @@ public static int main (string[] args) {
     assert_invalid_protocol_info ("protocol.transport = function() end", "protocol.transport");
     assert_invalid_protocol_info ("protocol.feature = 1", "protocol.feature");
     assert_invalid_protocol_info ("protocol.id = nil", "protocol.id");
+    assert_invalid_protocol_info ("protocol.id = '   '", "protocol.id");
     assert_invalid_protocol_info ("protocol.name = ''", "protocol.name");
     assert_invalid_protocol_info ("protocol.transport = 'udp' .. string.char(0)", "protocol.transport");
     assert_invalid_protocol_info ("protocol.id = string.char(255)", "protocol.id");
@@ -176,6 +177,28 @@ public static int main (string[] args) {
       assert(require("lib/to_boolean") == to_boolean)
       """
     );
+  });
+
+  Test.add_func ("/core/protocol/lua_protocol/require_directory_priority", () => {
+    var user = Path.build_filename (Environment.get_user_data_dir (), Environment.get_prgname (), "protocols", "lib");
+    var system = Path.build_filename (Environment.get_system_data_dirs ()[0], Environment.get_prgname (), "protocols", "lib");
+    assert_cmpint (DirUtils.create_with_parents (user, 0700), EQ, 0);
+    assert_cmpint (DirUtils.create_with_parents (system, 0700), EQ, 0);
+
+    try {
+      FileUtils.set_contents (Path.build_filename (user, "origin.lua"), "return 'user'");
+      FileUtils.set_contents (Path.build_filename (system, "origin.lua"), "return 'system'");
+      FileUtils.set_contents (Path.build_filename (user, "fallback.lua"), "return (");
+      FileUtils.set_contents (Path.build_filename (system, "fallback.lua"), "return 'system'");
+      assert_loads_protocol (
+        """
+        assert(require("lib/origin") == "user")
+        assert(require("lib/fallback") == "system")
+        """
+      );
+    } catch (FileError err) {
+      assert_no_error (err);
+    }
   });
 
   Test.add_func ("/core/protocol/lua_protocol/failed_require_releases_protocol", () => {
