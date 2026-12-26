@@ -2,9 +2,9 @@ src/core/geo-location-resolver/maxmind-location-resolver.vala
 src/core/protocol/lua-utils.vala
 src/core/transport/net-transport.vala
 src/core/transport/udp-transport-manager.vala
-src/core/client.vala
 src/core/querier-manager.vala
 src/core/querier.vala
+src/core/server.vala
 src/ui/about.vala
 src/ui/buddy-list.ui
 src/ui/buddy-list.vala

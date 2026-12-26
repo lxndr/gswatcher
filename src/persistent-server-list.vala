@@ -39,24 +39,24 @@ class PersistentServerList : ServerList {
     settings_backend = SettingsBackend.keyfile_settings_backend_new (config_file, root_path, null);
   }
 
-  public override Client add (string name) {
-    var client = base.add (name);
+  public override Server add (string name) {
+    var server = base.add (name);
 
-    var path = root_path + client.server.address + "/";
+    var path = root_path + server.endpoint.address + "/";
     var server_settings = new Settings.with_backend_and_path (@"$(Config.APPID).Server", settings_backend, path);
-    server_settings.bind ("protocol-id", client, "protocol-id", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("game-id", client.sinfo, "game-id", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("server-name", client.sinfo, "server-name", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("console-port", client, "console-port", DEFAULT);
-    server_settings.bind ("console-password", client, "console-password", DEFAULT);
-    server_settings.bind ("notify-server-online", client, "notify-server-online", DEFAULT);
-    server_settings.bind ("notify-server-offline", client, "notify-server-offline", DEFAULT);
-    server_settings.bind ("notify-player-slot-available", client, "notify-player-slot-available", DEFAULT);
-    server_settings.bind ("favorite", client, "favorite", DEFAULT);
+    server_settings.bind ("protocol-id", server, "protocol-id", DEFAULT | GET_NO_CHANGES);
+    server_settings.bind ("game-id", server.sinfo, "game-id", DEFAULT | GET_NO_CHANGES);
+    server_settings.bind ("server-name", server.sinfo, "server-name", DEFAULT | GET_NO_CHANGES);
+    server_settings.bind ("console-port", server, "console-port", DEFAULT);
+    server_settings.bind ("console-password", server, "console-password", DEFAULT);
+    server_settings.bind ("notify-server-online", server, "notify-server-online", DEFAULT);
+    server_settings.bind ("notify-server-offline", server, "notify-server-offline", DEFAULT);
+    server_settings.bind ("notify-player-slot-available", server, "notify-player-slot-available", DEFAULT);
+    server_settings.bind ("favorite", server, "favorite", DEFAULT);
 
     server_settings.bind_with_mapping (
       "console-command-history",
-      client,
+      server,
       "console-command-history",
       DEFAULT | GET_NO_CHANGES,
       (value, variant, user_data) => {
@@ -72,13 +72,13 @@ class PersistentServerList : ServerList {
       null
     );
 
-    return client;
+    return server;
   }
 
-  public override void remove (Client client) {
+  public override void remove (Server server) {
     try {
-      remove_name (client.server.address);
-      base.remove (client);
+      remove_name (server.endpoint.address);
+      base.remove (server);
     } catch (Error err) {
       log (Config.LOG_DOMAIN, LEVEL_WARNING, "failed to save server list to '%s': %s", config_file, err.message);
     }

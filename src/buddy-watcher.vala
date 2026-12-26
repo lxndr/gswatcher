@@ -19,20 +19,20 @@
 namespace Gsw {
 
 class BuddyWatcher : Object {
-  public ServerList client_list { get; construct; }
+  public ServerList server_list { get; construct; }
   public BuddyList buddy_list { get; construct; }
   public uint update_interval { get; construct; default = 5000; }
   private uint update_timer;
 
-  public signal void online (Buddy buddy, Client client);
+  public signal void online (Buddy buddy, Server server);
 
   construct {
     buddy_list.added.connect (on_buddy_added);
     update_timer = Timeout.add (update_interval, on_timer_tick);
   }
 
-  public BuddyWatcher (ServerList client_list, BuddyList buddy_list) {
-    Object (client_list : client_list, buddy_list : buddy_list);
+  public BuddyWatcher (ServerList server_list, BuddyList buddy_list) {
+    Object (server_list : server_list, buddy_list : buddy_list);
   }
 
   ~BuddyWatcher () {
@@ -40,19 +40,19 @@ class BuddyWatcher : Object {
   }
 
   private void on_buddy_added (Buddy buddy) {
-    foreach (var client in client_list) {
-      foreach (var player in client.plist) {
+    foreach (var server in server_list) {
+      foreach (var player in server.plist) {
         var player_name = get_player_name (player);
 
         if (player_name != null && player_name == buddy.name)
-          on_maybe_new_online (buddy, client);
+          on_maybe_new_online (buddy, server);
       }
     }
   }
 
   private bool on_timer_tick () {
-    foreach (var client in client_list) {
-      foreach (var player in client.plist) {
+    foreach (var server in server_list) {
+      foreach (var player in server.plist) {
         var player_name = get_player_name (player);
 
         if (player_name == null)
@@ -60,7 +60,7 @@ class BuddyWatcher : Object {
 
         foreach (var buddy in buddy_list) {
           if (buddy.name == player_name) {
-            on_maybe_new_online (buddy, client);
+            on_maybe_new_online (buddy, server);
           }
         }
       }
@@ -69,16 +69,16 @@ class BuddyWatcher : Object {
     return Source.CONTINUE;
   }
 
-  private void on_maybe_new_online (Buddy buddy, Client client) {
+  private void on_maybe_new_online (Buddy buddy, Server server) {
     var expires_at = buddy.lastseen == null
       ? new DateTime.now_local ()
       : buddy.lastseen.add (TimeSpan.MILLISECOND * update_interval * 2);
 
-    buddy.lastaddr = client.server.address;
+    buddy.lastaddr = server.endpoint.address;
     buddy.lastseen = new DateTime.now_local ();
 
     if (buddy.lastseen.compare (expires_at) >= 0)
-      online (buddy, client);
+      online (buddy, server);
   }
 
   private string? get_player_name (Player player) {

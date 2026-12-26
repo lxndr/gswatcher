@@ -155,17 +155,17 @@ class Application : Adw.Application {
     querier_manager.paused = paused;
   }
 
-  private void on_buddy_online (Buddy buddy, Client client) {
+  private void on_buddy_online (Buddy buddy, Server server) {
     if (!(preferences.get_boolean ("enable-notifications") && buddy.notifications))
       return;
 
     var title = _("Player %s has connected").printf (buddy.name);
 
     var text = _("Address: %s\nServer: %s\nPlayers: %d / %d").printf (
-      client.server.address,
-      client.sinfo.server_name_clean,
-      client.sinfo.num_players,
-      client.sinfo.max_players
+      server.endpoint.address,
+      server.sinfo.server_name_clean,
+      server.sinfo.num_players,
+      server.sinfo.max_players
     );
 
     var n = new Notification (title);
@@ -173,13 +173,13 @@ class Application : Adw.Application {
     send_notification (null, n);
   }
 
-  private void on_server_online (Client client) {
-      if (!(preferences.get_boolean ("enable-notifications") && client.notify_server_online))
+  private void on_server_online (Server server) {
+      if (!(preferences.get_boolean ("enable-notifications") && server.notify_server_online))
         return;
 
-      var title = _("Server %s is online").printf (client.sinfo.server_name_clean);
+      var title = _("Server %s is online").printf (server.sinfo.server_name_clean);
       var text = _("Address: %s").printf (
-        client.server.address
+        server.endpoint.address
       );
 
       var n = new Notification (title);
@@ -187,27 +187,27 @@ class Application : Adw.Application {
       send_notification (null, n);
   }
 
-  private void on_server_offline (Client client) {
-      if (!(preferences.get_boolean ("enable-notifications") && client.notify_server_offline))
+  private void on_server_offline (Server server) {
+      if (!(preferences.get_boolean ("enable-notifications") && server.notify_server_offline))
         return;
 
-      var title = _("Server %s is offline").printf (client.sinfo.server_name_clean);
-      var text = _("Address: %s").printf (client.server.address);
+      var title = _("Server %s is offline").printf (server.sinfo.server_name_clean);
+      var text = _("Address: %s").printf (server.endpoint.address);
 
       var n = new Notification (title);
       n.set_body (text);
       send_notification (null, n);
   }
 
-  private void on_player_slot_available (Client client) {
-      if (!(preferences.get_boolean ("enable-notifications") && client.notify_player_slot_available))
+  private void on_player_slot_available (Server server) {
+      if (!(preferences.get_boolean ("enable-notifications") && server.notify_player_slot_available))
         return;
 
-      var title = _("A player slot is now available on %s").printf (client.sinfo.server_name_clean);
+      var title = _("A player slot is now available on %s").printf (server.sinfo.server_name_clean);
       var text = _("Address: %s\nPlayers: %d / %d").printf (
-        client.server.address,
-        client.sinfo.num_players,
-        client.sinfo.max_players
+        server.endpoint.address,
+        server.sinfo.num_players,
+        server.sinfo.max_players
       );
 
       var n = new Notification (title);

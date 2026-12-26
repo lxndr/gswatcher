@@ -19,7 +19,7 @@
 namespace Gsw {
 
 /**
- * An observable list of game servers represented as `Client` objects.
+ * An observable list of monitored game servers.
  */
 public class ServerList : Object, ListModel {
   public QuerierManager querier_manager { get; construct; }
@@ -28,7 +28,7 @@ public class ServerList : Object, ListModel {
   public GameDb game_db { get; construct; }
   public GeoLocationResolver location_resolver { get; construct; }
 
-  private Gee.List<Client> _list = new Gee.ArrayList<Client> ();
+  private Gee.List<Server> _list = new Gee.ArrayList<Server> ();
 
   public ServerList (QuerierManager querier_manager, ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver) {
     Object (
@@ -41,89 +41,89 @@ public class ServerList : Object, ListModel {
   }
 
   /**
-   * A signal emitted when a client is added to the list.
+   * A signal emitted when a server is added to the list.
    */
-  public signal void added (Client client);
+  public signal void added (Server server);
 
   /**
-   * A signal emitted when a client is removed from the list.
+   * A signal emitted when a server is removed from the list.
    */
-  public signal void removed (Client client);
+  public signal void removed (Server server);
 
   /**
-   * Gets the client at the specified index.
+   * Gets the server at the specified index.
    *
-   * @param index The index of the client to retrieve.
-   * @return The client at the specified index.
+   * @param index The index of the server to retrieve.
+   * @return The server at the specified index.
    */
-  public new Client @get (int index) {
+  public new Server @get (int index) {
     return _list[index];
   }
 
   /**
-   * Returns an iterator over the clients in the list.
+   * Returns an iterator over the servers in the list.
    *
-   * @return An iterator over the clients in the list.
+   * @return An iterator over the servers in the list.
    */
-  public Gee.Iterator<Client> iterator () {
+  public Gee.Iterator<Server> iterator () {
     return _list.iterator ();
   }
 
   /**
-   * Adds a client with the specified address to the list.
+   * Adds a server with the specified address to the list.
    *
-   * If a client with the same address already exists, it will be returned instead of adding a new one.
-   * The `added` and `items_changed` signals will be emitted if a new client is added to the list.
+   * If a server with the same address already exists, it will be returned instead of adding a new one.
+   * The `added` and `items_changed` signals will be emitted if a new server is added to the list.
    *
-   * @param address The address of the client to add.
-   * @return The added client.
+   * @param address The address of the server to add.
+   * @return The added server.
    */
-  public virtual Client add (string address) {
-    var existing_client = find_by_address (address);
+  public virtual Server add (string address) {
+    var existing_server = find_by_address (address);
 
-    if (existing_client != null) {
-      return existing_client;
+    if (existing_server != null) {
+      return existing_server;
     }
 
-    var client = new Client (new Server (address), querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
-    _list.add (client);
+    var server = new Server (new ServerEndpoint (address), querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
+    _list.add (server);
     items_changed (_list.size - 1, 0, 1);
-    added (client);
-    return client;
+    added (server);
+    return server;
   }
 
   /**
-   * Removes the specified client from the list.
+   * Removes the specified server from the list.
    *
-   * If the client is found and removed, the `removed` and `items_changed` signals will be emitted.
+   * If the server is found and removed, the `removed` and `items_changed` signals will be emitted.
    *
-   * @param client The client to remove.
+   * @param server The server to remove.
    */
-  public virtual void remove (Client client) {
-    var idx = _list.index_of (client);
+  public virtual void remove (Server server) {
+    var idx = _list.index_of (server);
 
     if (idx > -1) {
       _list.remove_at (idx);
       items_changed (idx, 1, 0);
-      removed (client);
+      removed (server);
     }
   }
 
   /**
-   * Finds a client in the list by its server address.
+   * Finds a server in the list by its address.
    *
    * @param address The server address to search for.
-   * @return The client with the specified server address, or `null` if no such client exists.
+   * @return The server with the specified address, or `null` if no such server exists.
    */
-  public Client? find_by_address (string address) {
-    return _list.first_match (client => client.server.address == address);
+  public Server? find_by_address (string address) {
+    return _list.first_match (server => server.endpoint.address == address);
   }
 
   /**
-   * Checks if a client with the specified server address exists in the list.
+   * Checks if a server with the specified address exists in the list.
    *
    * @param address The server address to check for.
-   * @return `true` if a client with the specified server address exists, `false` otherwise.
+   * @return `true` if a server with the specified address exists, `false` otherwise.
    */
   public bool exists (string address) {
     return find_by_address (address) != null;

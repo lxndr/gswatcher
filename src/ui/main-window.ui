@@ -213,7 +213,7 @@
                             <property name="homogeneous">true</property>
                             <child>
                               <object class="GswUiServerInfo" id="server_info_ctl">
-                                <binding name="client">
+                                <binding name="server">
                                   <lookup type="GswUiServerList" name="selected">
                                     server_list_ctl
                                   </lookup>
@@ -222,7 +222,7 @@
                             </child>
                             <child>
                               <object class="GswUiPlayerList" id="player_list">
-                                <binding name="client">
+                                <binding name="server">
                                   <lookup type="GswUiServerList" name="selected">
                                     server_list_ctl
                                   </lookup>
@@ -240,7 +240,7 @@
                         </child>
                         <child>
                           <object class="GswUiServerDetails" id="server_details">
-                            <binding name="client">
+                            <binding name="server">
                               <lookup type="GswUiServerList" name="selected">
                                 server_list_ctl
                               </lookup>
@@ -256,13 +256,13 @@
                         <child>
                           <object class="GswUiServerConsole" id="server_console">
                             <binding name="visible">
-                              <lookup type="GswClient" name="is_console_supported">
+                              <lookup type="GswServer" name="is_console_supported">
                                 <lookup type="GswUiServerList" name="selected">
                                   server_list_ctl
                                 </lookup>
                               </lookup>
                             </binding>
-                            <binding name="client">
+                            <binding name="server">
                               <lookup type="GswUiServerList" name="selected">
                                 server_list_ctl
                               </lookup>
@@ -277,7 +277,7 @@
                         </child>
                         <child>
                           <object class="GswUiServerSettings" id="server_settings">
-                            <binding name="client">
+                            <binding name="server">
                               <lookup type="GswUiServerList" name="selected">
                                 server_list_ctl
                               </lookup>

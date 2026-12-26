@@ -73,10 +73,10 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/server_removed_no_crash", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
-    server_list.remove (client);
+    var server = server_list.add ("server1.example.com:27015");
+    server_list.remove (server);
     assert_nonnull (watcher);
-    assert_nonnull (client);
+    assert_nonnull (server);
 
     // cleanup checks
     //  void *weak_watcher_ptr = &watcher;
@@ -84,24 +84,24 @@ public static int main (string[] args) {
     //  watcher = null;
     //  assert_null (weak_watcher_ptr);
 
-    //  void *weak_client_ptr = &client;
-    //  client.add_weak_pointer (&weak_client_ptr);
-    //  client = null;
-    //  assert_null (weak_client_ptr);
+    //  void *weak_server_ptr = &server;
+    //  server.add_weak_pointer (&weak_server_ptr);
+    //  server = null;
+    //  assert_null (weak_server_ptr);
   });
 
   // Test 4: First online change is ignored (initialization)
   Test.add_func ("/server-watcher/first_online_change_skipped", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool online_emitted = false;
     bool offline_emitted = false;
-    watcher.online.connect ((c) => { online_emitted = true; });
-    watcher.offline.connect ((c) => { offline_emitted = true; });
+    watcher.online.connect ((s) => { online_emitted = true; });
+    watcher.offline.connect ((s) => { offline_emitted = true; });
 
-    client.set_property ("online", true);
+    server.set_property ("online", true);
 
     assert_false (online_emitted);
     assert_false (offline_emitted);
@@ -111,14 +111,14 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/online_signal_emitted", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool online_emitted = false;
-    watcher.online.connect ((c) => { online_emitted = true; });
+    watcher.online.connect ((s) => { online_emitted = true; });
 
-    client.set_property ("online", true);   // First (skipped)
-    client.set_property ("online", false);  // Second (offline)
-    client.set_property ("online", true);   // Third (online)
+    server.set_property ("online", true);   // First (skipped)
+    server.set_property ("online", false);  // Second (offline)
+    server.set_property ("online", true);   // Third (online)
 
     assert_true (online_emitted);
   });
@@ -127,13 +127,13 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/offline_signal_emitted", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool offline_emitted = false;
-    watcher.offline.connect ((c) => { offline_emitted = true; });
+    watcher.offline.connect ((s) => { offline_emitted = true; });
 
-    client.set_property ("online", true);   // First (skipped)
-    client.set_property ("online", false);  // Second (offline)
+    server.set_property ("online", true);   // First (skipped)
+    server.set_property ("online", false);  // Second (offline)
 
     assert_true (offline_emitted);
   });
@@ -142,81 +142,81 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/player_slot_available_emitted", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool slot_emitted = false;
-    Client? slot_client = null;
-    watcher.player_slot_available.connect ((c) => {
+    Server? slot_server = null;
+    watcher.player_slot_available.connect ((s) => {
         slot_emitted = true;
-        slot_client = c;
+        slot_server = s;
     });
 
-    client.sinfo.num_players = 10;
-    client.sinfo.max_players = 10;
+    server.sinfo.num_players = 10;
+    server.sinfo.max_players = 10;
     assert_false (slot_emitted);
 
-    client.sinfo.num_players = 9;
+    server.sinfo.num_players = 9;
 
     assert_true (slot_emitted);
-    assert (slot_client == client);
+    assert (slot_server == server);
   });
 
   // Test 8: No signal when slots already available
   Test.add_func ("/server-watcher/no_signal_when_slots_already_available", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool slot_emitted = false;
-    watcher.player_slot_available.connect ((c) => { slot_emitted = true; });
+    watcher.player_slot_available.connect ((s) => { slot_emitted = true; });
 
     // Establish state with available slots (first emission)
-    client.sinfo.max_players = 10;
-    client.sinfo.num_players = 5;
+    server.sinfo.max_players = 10;
+    server.sinfo.num_players = 5;
     assert_true (slot_emitted); // initial transition
 
     // Subsequent change while still having slots should NOT emit
     slot_emitted = false;
-    client.sinfo.num_players = 3;
+    server.sinfo.num_players = 3;
     assert_false (slot_emitted);
   });
 
-  // Test 9: Multiple clients tracked independently
-  Test.add_func ("/server-watcher/multiple_clients_independent", () => {
+  // Test 9: Multiple servers tracked independently
+  Test.add_func ("/server-watcher/multiple_servers_independent", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client1 = server_list.add ("server1.example.com:27015");
-    var client2 = server_list.add ("server2.example.com:27015");
+    var server1 = server_list.add ("server1.example.com:27015");
+    var server2 = server_list.add ("server2.example.com:27015");
 
-    bool client1_emitted = false;
-    watcher.online.connect ((c) => { if (c == client1) client1_emitted = true; });
+    bool server1_emitted = false;
+    watcher.online.connect ((s) => { if (s == server1) server1_emitted = true; });
 
-    client1.set_property ("online", true);
-    client1.set_property ("online", false);
-    client1.set_property ("online", true);
+    server1.set_property ("online", true);
+    server1.set_property ("online", false);
+    server1.set_property ("online", true);
 
-    assert_true (client1_emitted);
+    assert_true (server1_emitted);
   });
 
-  // Test 10: No signal after client removal
+  // Test 10: No signal after server removal
   Test.add_func ("/server-watcher/no_signal_after_removal", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool signal_after_removal = false;
-    watcher.online.connect ((c) => { signal_after_removal = true; });
+    watcher.online.connect ((s) => { signal_after_removal = true; });
 
-    client.set_property ("online", true);
-    client.set_property ("online", false);
-    client.set_property ("online", true);
+    server.set_property ("online", true);
+    server.set_property ("online", false);
+    server.set_property ("online", true);
 
     assert_true (signal_after_removal);
 
     signal_after_removal = false;
-    server_list.remove (client);
-    client.set_property ("online", false);
-    client.set_property ("online", true);
+    server_list.remove (server);
+    server.set_property ("online", false);
+    server.set_property ("online", true);
 
     assert_false (signal_after_removal);
   });
@@ -225,28 +225,28 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/slot_available_cycles", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     int slot_count = 0;
-    watcher.player_slot_available.connect ((c) => { slot_count++; });
+    watcher.player_slot_available.connect ((s) => { slot_count++; });
 
-    client.sinfo.num_players = 10;
-    client.sinfo.max_players = 10;
-    client.sinfo.num_players = 9;
+    server.sinfo.num_players = 10;
+    server.sinfo.max_players = 10;
+    server.sinfo.num_players = 9;
     assert (slot_count == 1);
 
-    client.sinfo.num_players = 8;
+    server.sinfo.num_players = 8;
     assert (slot_count == 1);
 
-    client.sinfo.num_players = 10;
+    server.sinfo.num_players = 10;
     assert (slot_count == 1);
 
-    client.sinfo.num_players = 9;
+    server.sinfo.num_players = 9;
     assert (slot_count == 2);
   });
 
-  // Test 12: Destructor with multiple clients does not crash
-  Test.add_func ("/server-watcher/destructor_with_multiple_clients", () => {
+  // Test 12: Destructor with multiple servers does not crash
+  Test.add_func ("/server-watcher/destructor_with_multiple_servers", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
     server_list.add ("server1.example.com:27015");
@@ -256,26 +256,26 @@ public static int main (string[] args) {
     assert (true);
   });
 
-  // Test 13: Re-adding a client resets online_state_init
+  // Test 13: Re-adding a server resets online_state_init
   Test.add_func ("/server-watcher/online_state_init_resets_on_readd", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
 
     bool first_emit = false;
-    watcher.online.connect ((c) => { first_emit = true; });
+    watcher.online.connect ((s) => { first_emit = true; });
 
-    var client = server_list.add ("server1.example.com:27015");
-    client.set_property ("online", true);
-    client.set_property ("online", true);
+    var server = server_list.add ("server1.example.com:27015");
+    server.set_property ("online", true);
+    server.set_property ("online", true);
 
     assert_false (first_emit);
 
-    server_list.remove (client);
+    server_list.remove (server);
     bool second_emit = false;
-    watcher.online.connect ((c) => { second_emit = true; });
+    watcher.online.connect ((s) => { second_emit = true; });
 
-    var client2 = server_list.add ("server1.example.com:27015");
-    client2.set_property ("online", true);
+    var server2 = server_list.add ("server1.example.com:27015");
+    server2.set_property ("online", true);
 
     assert_false (second_emit);
   });
@@ -284,16 +284,16 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/slot_signal_full_to_available", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool emitted = false;
-    watcher.player_slot_available.connect ((c) => { emitted = true; });
+    watcher.player_slot_available.connect ((s) => { emitted = true; });
 
-    client.sinfo.num_players = 16; // FIXME: current ServerWatcher logic prefers num_players to be set first
-    client.sinfo.max_players = 16;
+    server.sinfo.num_players = 16; // FIXME: current ServerWatcher logic prefers num_players to be set first
+    server.sinfo.max_players = 16;
     assert_false (emitted);
 
-    client.sinfo.num_players = 15;
+    server.sinfo.num_players = 15;
     assert_true (emitted);
   });
 
@@ -301,16 +301,16 @@ public static int main (string[] args) {
   Test.add_func ("/server-watcher/slot_signal_max_players_change", () => {
     var server_list = make_server_list ();
     var watcher = new ServerWatcher (server_list);
-    var client = server_list.add ("server1.example.com:27015");
+    var server = server_list.add ("server1.example.com:27015");
 
     bool emitted = false;
-    watcher.player_slot_available.connect ((c) => { emitted = true; });
+    watcher.player_slot_available.connect ((s) => { emitted = true; });
 
-    client.sinfo.num_players = 10;
-    client.sinfo.max_players = 10;
+    server.sinfo.num_players = 10;
+    server.sinfo.max_players = 10;
     assert_false (emitted);
 
-    client.sinfo.max_players = 11;
+    server.sinfo.max_players = 11;
     assert_true (emitted);
   });
 

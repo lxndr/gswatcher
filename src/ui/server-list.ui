@@ -34,13 +34,13 @@
     <property name="expression">
       <closure type="gchararray" function="format_server_name">
         <lookup type="GswServerInfo" name="server-name-clean">
-          <lookup type="GswClient" name="sinfo" />
+          <lookup type="GswServer" name="sinfo" />
         </lookup>
         <lookup type="GswServerInfo" name="server-name">
-          <lookup type="GswClient" name="sinfo" />
+          <lookup type="GswServer" name="sinfo" />
         </lookup>
-        <lookup type="GswServer" name="address">
-          <lookup type="GswClient" name="server" />
+        <lookup type="GswServerEndpoint" name="address">
+          <lookup type="GswServer" name="endpoint" />
         </lookup>
       </closure>
     </property>
@@ -51,10 +51,10 @@
     <property name="expression">
       <closure type="gchararray" function="format_game_name">
         <lookup type="GswServerInfo" name="game-name">
-          <lookup type="GswClient" name="sinfo" />
+          <lookup type="GswServer" name="sinfo" />
         </lookup>
         <lookup type="GswServerInfo" name="game-mode">
-          <lookup type="GswClient" name="sinfo" />
+          <lookup type="GswServer" name="sinfo" />
         </lookup>
       </closure>
     </property>
@@ -64,7 +64,7 @@
     <property name="ignore_case">1</property>
     <property name="expression">
       <lookup type="GswServerInfo" name="map">
-        <lookup type="GswClient" name="sinfo" />
+        <lookup type="GswServer" name="sinfo" />
       </lookup>
     </property>
   </object>
@@ -72,7 +72,7 @@
   <object class="GtkNumericSorter" id="players_column_sorter">
     <property name="expression">
       <lookup type="GswServerInfo" name="num-players">
-        <lookup type="GswClient" name="sinfo" />
+        <lookup type="GswServer" name="sinfo" />
       </lookup>
     </property>
   </object>
@@ -81,7 +81,7 @@
 
   <object class="GtkSortListModel" id="sort_model">
     <binding name="model">
-      <lookup type="GswUiServerList" name="client_list">
+      <lookup type="GswUiServerList" name="server_list">
         GswUiServerList
       </lookup>
     </binding>
@@ -155,7 +155,7 @@
                                     <property name="icon-name">emblem-favorite-symbolic</property>
                                     <binding name="css-classes">
                                       <closure type="GStrv" function="format_favorite_css_classes">
-                                        <lookup type="GswClient" name="favorite">
+                                        <lookup type="GswServer" name="favorite">
                                           <lookup name="item">GtkListItem</lookup>
                                         </lookup>
                                       </closure>
@@ -195,17 +195,17 @@
                                     <binding name="label">
                                       <closure type="gchararray" function="format_server_name">
                                         <lookup type="GswServerInfo" name="server-name-markup">
-                                          <lookup type="GswClient" name="sinfo">
+                                          <lookup type="GswServer" name="sinfo">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
                                         <lookup type="GswServerInfo" name="server-name">
-                                          <lookup type="GswClient" name="sinfo">
+                                          <lookup type="GswServer" name="sinfo">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
-                                        <lookup type="GswServer" name="address">
-                                          <lookup type="GswClient" name="server">
+                                        <lookup type="GswServerEndpoint" name="address">
+                                          <lookup type="GswServer" name="endpoint">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
@@ -220,7 +220,7 @@
                                     <property name="icon-size">GTK_ICON_SIZE_NORMAL</property>
                                     <binding name="file">
                                       <closure type="gchararray" function="format_country_icon">
-                                        <lookup type="GswClient" name="country_code">
+                                        <lookup type="GswServer" name="country_code">
                                           <lookup name="item">GtkListItem</lookup>
                                         </lookup>
                                       </closure>
@@ -258,7 +258,7 @@
                                     <binding name="file">
                                       <closure type="gchararray" function="format_game_icon">
                                         <lookup type="GswServerInfo" name="game-id">
-                                          <lookup type="GswClient" name="sinfo">
+                                          <lookup type="GswServer" name="sinfo">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
@@ -272,12 +272,12 @@
                                     <binding name="label">
                                       <closure type="gchararray" function="format_game_name">
                                         <lookup type="GswServerInfo" name="game-name">
-                                          <lookup type="GswClient" name="sinfo">
+                                          <lookup type="GswServer" name="sinfo">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
                                         <lookup type="GswServerInfo" name="game-mode">
-                                          <lookup type="GswClient" name="sinfo">
+                                          <lookup type="GswServer" name="sinfo">
                                             <lookup name="item">GtkListItem</lookup>
                                           </lookup>
                                         </lookup>
@@ -312,7 +312,7 @@
                                 <property name="xalign">0</property>
                                 <binding name="label">
                                   <lookup type="GswServerInfo" name="map">
-                                    <lookup type="GswClient" name="sinfo">
+                                    <lookup type="GswServer" name="sinfo">
                                       <lookup name="item">GtkListItem</lookup>
                                     </lookup>
                                   </lookup>
@@ -346,12 +346,12 @@
                                 <binding name="label">
                                   <closure type="gchararray" function="format_players">
                                     <lookup type="GswServerInfo" name="num-players">
-                                      <lookup type="GswClient" name="sinfo">
+                                      <lookup type="GswServer" name="sinfo">
                                         <lookup name="item">GtkListItem</lookup>
                                       </lookup>
                                     </lookup>
                                     <lookup type="GswServerInfo" name="max-players">
-                                      <lookup type="GswClient" name="sinfo">
+                                      <lookup type="GswServer" name="sinfo">
                                         <lookup name="item">GtkListItem</lookup>
                                       </lookup>
                                     </lookup>
@@ -360,12 +360,12 @@
                                 <binding name="css-classes">
                                   <closure type="GStrv" function="format_players_css_classes">
                                     <lookup type="GswServerInfo" name="num-players">
-                                      <lookup type="GswClient" name="sinfo">
+                                      <lookup type="GswServer" name="sinfo">
                                         <lookup name="item">GtkListItem</lookup>
                                       </lookup>
                                     </lookup>
                                     <lookup type="GswServerInfo" name="max-players">
-                                      <lookup type="GswClient" name="sinfo">
+                                      <lookup type="GswServer" name="sinfo">
                                         <lookup name="item">GtkListItem</lookup>
                                       </lookup>
                                     </lookup>
@@ -397,17 +397,17 @@
                                 <property name="xalign">1</property>
                                 <binding name="label">
                                   <closure type="gchararray" function="format_ping">
-                                    <lookup type="GswClient" name="ping">
+                                    <lookup type="GswServer" name="ping">
                                       <lookup name="item">GtkListItem</lookup>
                                     </lookup>
-                                    <lookup type="GswClient" name="error">
+                                    <lookup type="GswServer" name="error">
                                       <lookup name="item">GtkListItem</lookup>
                                     </lookup>
                                   </closure>
                                 </binding>
                                 <binding name="css_classes">
                                   <closure type="GStrv" function="format_ping_css_classes">
-                                    <lookup type="GswClient" name="error">
+                                    <lookup type="GswServer" name="error">
                                       <lookup name="item">GtkListItem</lookup>
                                     </lookup>
                                   </closure>

@@ -22,8 +22,8 @@ namespace Gsw.Ui {
 
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/server-list.ui")]
 class ServerList : Widget {
-  public ListModel client_list { get; set; }
-  public Client? selected { get; protected set; }
+  public ListModel server_list { get; set; }
+  public Server? selected { get; protected set; }
 
   [GtkChild]
   private unowned SingleSelection selection;
@@ -40,7 +40,7 @@ class ServerList : Widget {
   [GtkChild]
   private unowned MultiSorter favorite_first_multi_sorter;
 
-  signal void remove (Client client);
+  signal void remove (Server server);
 
   class construct {
     typeof (Gsw.Querier).ensure ();
@@ -120,18 +120,18 @@ class ServerList : Widget {
   }
 
   private void on_remove_selected () {
-    var client = selection.selected_item as Client;
-    var server = client?.server;
+    var server = selection.selected_item as Server;
+    var endpoint = server?.endpoint;
 
-    if (server != null)
-      remove (client);
+    if (endpoint != null)
+      remove (server);
   }
 
   [GtkCallback]
   public void on_favorite_button_clicked (Button btn) {
     var list_item = this as ListItem;
-    var client = list_item.item as Client;
-    client.favorite = !client.favorite;
+    var server = list_item.item as Server;
+    server.favorite = !server.favorite;
   }
 
   [GtkCallback]
@@ -229,7 +229,7 @@ class ServerList : Widget {
   }
 }
 
-private Ordering favorite_first_sorter_fn (Client a, Client b) {
+private Ordering favorite_first_sorter_fn (Server a, Server b) {
   if (a.favorite == b.favorite) {
     return Ordering.EQUAL;
   }

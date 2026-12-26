@@ -31,8 +31,8 @@
 
   <object class="GtkSortListModel" id="sort_model">
     <binding name="model">
-      <lookup type="GswClient" name="plist">
-        <lookup type="GswUiPlayerList" name="client">
+      <lookup type="GswServer" name="plist">
+        <lookup type="GswUiPlayerList" name="server">
           GswUiPlayerList
         </lookup>
       </lookup>

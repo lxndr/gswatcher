@@ -104,12 +104,12 @@ private void drain_context () {
 private Querier make_querier (FakeTransport transport, string id = "test") {
   var db = new GameDb ();
   db.finish_loading ();
-  var querier = new Querier (new Server ("test.example:27015"), new FakeProtocol (id), transport, db);
+  var querier = new Querier (new ServerEndpoint ("test.example:27015"), new FakeProtocol (id), transport, db);
   drain_context ();
   return querier;
 }
 
-private Client make_client (string[] ids, out Gee.ArrayList<FakeTransport> probes, string? saved = null, Error? failure = null) {
+private Server make_server (string[] ids, out Gee.ArrayList<FakeTransport> probes, string? saved = null, Error? failure = null) {
   var protocols = new ProtocolRegistry ();
   foreach (var id in ids) {
     Value value = id;
@@ -137,13 +137,13 @@ private Client make_client (string[] ids, out Gee.ArrayList<FakeTransport> probe
   db.finish_loading ();
   var manager = new QuerierManager (protocols, transports, db);
   manager.paused = true;
-  var client = new Client (new Server ("test.example:27015"), manager, protocols, transports, db, new NullLocationResolver ());
+  var server = new Server (new ServerEndpoint ("test.example:27015"), manager, protocols, transports, db, new NullLocationResolver ());
   // The settings binding supplies the saved protocol just after construction.
   if (saved != null)
-    client.set_property ("protocol-id", saved);
+    server.set_property ("protocol-id", saved);
   drain_context ();
   probes = created;
-  return client;
+  return server;
 }
 
 public static int main (string[] args) {
@@ -227,72 +227,72 @@ public static int main (string[] args) {
     assert_cmpuint (transport.sends, EQ, 0);
   });
 
-  Test.add_func ("/core/Client/setup", () => {
+  Test.add_func ("/core/Server/setup", () => {
     Gee.ArrayList<FakeTransport> probes;
-    var empty = make_client ({}, out probes);
+    var empty = make_server ({}, out probes);
     assert_true (empty.error is QuerierError.SETUP);
-    var broken = make_client ({ "broken" }, out probes);
+    var broken = make_server ({ "broken" }, out probes);
     assert_true (broken.error is QuerierError.SETUP);
     assert_false (broken.error.message.contains ("private script details"));
-    var unresolved = make_client ({ "first", "second" }, out probes, null, new ResolverError.NOT_FOUND ("unknown host"));
+    var unresolved = make_server ({ "first", "second" }, out probes, null, new ResolverError.NOT_FOUND ("unknown host"));
     assert_cmpint (probes.size, EQ, 2);
     assert_true (unresolved.error is QuerierError.RESOLVING);
   });
 
-  Test.add_func ("/core/Client/saved_protocol", () => {
+  Test.add_func ("/core/Server/saved_protocol", () => {
     Gee.ArrayList<FakeTransport> probes;
-    var saved = make_client ({ "first", "second" }, out probes, "second");
+    var saved = make_server ({ "first", "second" }, out probes, "second");
     assert_cmpint (probes.size, EQ, 1);
     probes[0].reply (COMPLETE);
     assert_cmpstr (saved.protocol_id, EQ, "second");
 
     foreach (var id in new string[] { "missing", "broken" }) {
-      var client = make_client ({ "broken", "good" }, out probes, id);
-      assert_cmpstr (client.protocol_id, EQ, id);
+      var server = make_server ({ "broken", "good" }, out probes, id);
+      assert_cmpstr (server.protocol_id, EQ, id);
       assert_cmpint (probes.size, EQ, 1);
       probes[0].reply (COMPLETE);
-      assert_cmpstr (client.protocol_id, EQ, "good");
-      assert_no_error (client.error);
-      assert_true (client.online);
+      assert_cmpstr (server.protocol_id, EQ, "good");
+      assert_no_error (server.error);
+      assert_true (server.online);
     }
   });
 
-  Test.add_func ("/core/Client/detection", () => {
+  Test.add_func ("/core/Server/detection", () => {
     Gee.ArrayList<FakeTransport> probes;
-    var client = make_client ({ "first", "second" }, out probes);
+    var server = make_server ({ "first", "second" }, out probes);
     probes[0].error (new IOError.HOST_UNREACHABLE ("unreachable"));
-    assert_no_error (client.error);
+    assert_no_error (server.error);
     probes[1].reply (COMPLETE);
-    assert_nonnull (client.protocol_id);
-    assert_true (client.online);
+    assert_nonnull (server.protocol_id);
+    assert_true (server.online);
     probes[0].error (new IOError.FAILED ("late error"));
-    assert_no_error (client.error);
-    assert_cmpstr (client.sinfo.server_name, EQ, "Test server");
+    assert_no_error (server.error);
+    assert_cmpstr (server.sinfo.server_name, EQ, "Test server");
   });
 
-  Test.add_func ("/core/Client/retry", () => {
+  Test.add_func ("/core/Server/retry", () => {
     Gee.ArrayList<FakeTransport> probes;
-    var client = make_client ({ "first", "second" }, out probes, null, new ResolverError.NOT_FOUND ("unknown host"));
-    assert_true (client.error is QuerierError.RESOLVING);
+    var server = make_server ({ "first", "second" }, out probes, null, new ResolverError.NOT_FOUND ("unknown host"));
+    assert_true (server.error is QuerierError.RESOLVING);
     probes[1].send_error = null;
-    client.querier_manager.update_interval = 10;
-    client.querier_manager.paused = false;
+    server.querier_manager.update_interval = 10;
+    server.querier_manager.paused = false;
     var loop = new MainLoop ();
     Timeout.add (50, () => {
       loop.quit ();
       return Source.REMOVE;
     });
     loop.run ();
-    client.querier_manager.paused = true;
+    server.querier_manager.paused = true;
 
     // The failed probe must wait for the other probe before retrying again.
     assert_cmpuint (probes[0].sends, EQ, 2);
     assert_cmpuint (probes[1].sends, EQ, 2);
-    assert_true (client.error is QuerierError.RESOLVING);
+    assert_true (server.error is QuerierError.RESOLVING);
     probes[1].reply (COMPLETE);
-    assert_true (client.online);
-    assert_no_error (client.error);
-    assert_true (client.ping >= 0);
+    assert_true (server.online);
+    assert_no_error (server.error);
+    assert_true (server.ping >= 0);
   });
 
   Test.add_func ("/core/Querier/deadlines", () => {
@@ -318,7 +318,7 @@ public static int main (string[] args) {
 
     Gee.ArrayList<FakeTransport> probes;
     // One rejected packet outranks the other probe's silence.
-    var detecting = make_client ({ "first", "second" }, out probes);
+    var detecting = make_server ({ "first", "second" }, out probes);
     probes[0].reply (INVALID);
     assert_no_error (detecting.error);
 

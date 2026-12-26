@@ -22,7 +22,7 @@ namespace Gsw.Ui {
 
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/server-details.ui")]
 class ServerDetails : Widget {
-  public Client? client { get; set; }
+  public Server? server { get; set; }
 
   class construct {
     typeof (ServerDetailsEntry).ensure ();

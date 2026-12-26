@@ -23,7 +23,7 @@ namespace Gsw.Ui {
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/main-window.ui")]
 class MainWindow : Adw.ApplicationWindow {
   public Gsw.BuddyList buddy_list { get; construct; }
-  public Gsw.ServerList client_list { get; construct; }
+  public Gsw.ServerList server_list { get; construct; }
 
   [GtkChild]
   private unowned Adw.ViewStack stack;
@@ -53,7 +53,7 @@ class MainWindow : Adw.ApplicationWindow {
     main_paned.shrink_start_child = false;
     main_paned.shrink_end_child = false;
 
-    server_list_ctl.client_list = client_list;
+    server_list_ctl.server_list = server_list;
   }
 
   class construct {
@@ -67,10 +67,10 @@ class MainWindow : Adw.ApplicationWindow {
     typeof (Ui.Preferences).ensure ();
   }
 
-  public MainWindow (Gtk.Application application, Gsw.ServerList client_list, Gsw.BuddyList buddy_list) {
+  public MainWindow (Gtk.Application application, Gsw.ServerList server_list, Gsw.BuddyList buddy_list) {
     Object (
       application : application,
-      client_list : client_list,
+      server_list : server_list,
       buddy_list : buddy_list
     );
   }
@@ -91,23 +91,23 @@ class MainWindow : Adw.ApplicationWindow {
       return;
     }
 
-    if (client_list.exists (address)) {
+    if (server_list.exists (address)) {
       var msg = _("\"%s\" is already on your server list.").printf (address);
       show_error_dialog (this, msg);
       return;
     }
 
-    client_list.add (address);
+    server_list.add (address);
   }
 
   [GtkCallback]
-  private void remove_server (Client client) {
+  private void remove_server (Server server) {
     var msg_heading = _("Remove server?");
-    var msg_body = _("Are you sure you want to remove \"%s\" from the server list?").printf (client.server.address);
+    var msg_body = _("Are you sure you want to remove \"%s\" from the server list?").printf (server.endpoint.address);
 
     show_remove_dialog.begin (this, msg_heading, msg_body, (obj, res) => {
       if (show_remove_dialog.end (res) == ShowRemoveDialogResponse.REMOVE) {
-        client_list.remove (client);
+        server_list.remove (server);
       }
     });
   }

@@ -44,15 +44,15 @@
               <closure type="gchararray" function="na_if_null">
                 <closure type="gchararray" function="format_server_name">
                   <lookup type="GswServerInfo" name="server-name-markup">
-                    <lookup type="GswClient" name="sinfo">
-                      <lookup type="GswUiServerInfo" name="client">
+                    <lookup type="GswServer" name="sinfo">
+                      <lookup type="GswUiServerInfo" name="server">
                         GswUiServerInfo
                       </lookup>
                     </lookup>
                   </lookup>
                   <lookup type="GswServerInfo" name="server-name">
-                    <lookup type="GswClient" name="sinfo">
-                      <lookup type="GswUiServerInfo" name="client">
+                    <lookup type="GswServer" name="sinfo">
+                      <lookup type="GswUiServerInfo" name="server">
                         GswUiServerInfo
                       </lookup>
                     </lookup>
@@ -81,9 +81,9 @@
             <property name="selectable">true</property>
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
-                <lookup type="GswServer" name="address">
-                  <lookup type="GswClient" name="server">
-                    <lookup type="GswUiServerInfo" name="client">
+                <lookup type="GswServerEndpoint" name="address">
+                  <lookup type="GswServer" name="endpoint">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -111,8 +111,8 @@
             <property name="selectable">true</property>
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
-                <lookup type="GswClient" name="location">
-                  <lookup type="GswUiServerInfo" name="client">
+                <lookup type="GswServer" name="location">
+                  <lookup type="GswUiServerInfo" name="server">
                     GswUiServerInfo
                   </lookup>
                 </lookup>
@@ -140,8 +140,8 @@
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
                 <lookup type="GswServerInfo" name="game-name">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -170,8 +170,8 @@
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
                 <lookup type="GswServerInfo" name="game-mode">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -200,8 +200,8 @@
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
                 <lookup type="GswServerInfo" name="map">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -231,15 +231,15 @@
               <closure type="gchararray" function="na_if_null">
                 <closure type="gchararray" function="format_players">
                   <lookup type="GswServerInfo" name="num-players">
-                    <lookup type="GswClient" name="sinfo">
-                      <lookup type="GswUiServerInfo" name="client">
+                    <lookup type="GswServer" name="sinfo">
+                      <lookup type="GswUiServerInfo" name="server">
                         GswUiServerInfo
                       </lookup>
                     </lookup>
                   </lookup>
                   <lookup type="GswServerInfo" name="max-players">
-                    <lookup type="GswClient" name="sinfo">
-                      <lookup type="GswUiServerInfo" name="client">
+                    <lookup type="GswServer" name="sinfo">
+                      <lookup type="GswUiServerInfo" name="server">
                         GswUiServerInfo
                       </lookup>
                     </lookup>
@@ -269,8 +269,8 @@
             <binding name="label">
               <closure type="gchararray" function="format_boolean">
                 <lookup type="GswServerInfo" name="private">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -299,8 +299,8 @@
             <binding name="label">
               <closure type="gchararray" function="format_boolean">
                 <lookup type="GswServerInfo" name="secure">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -329,8 +329,8 @@
             <binding name="label">
               <closure type="gchararray" function="na_if_null">
                 <lookup type="GswServerInfo" name="game-version">
-                  <lookup type="GswClient" name="sinfo">
-                    <lookup type="GswUiServerInfo" name="client">
+                  <lookup type="GswServer" name="sinfo">
+                    <lookup type="GswUiServerInfo" name="server">
                       GswUiServerInfo
                     </lookup>
                   </lookup>
@@ -350,8 +350,8 @@
         <property name="wrap-mode">word-char</property>
         <binding name="label">
           <closure type="gchararray" function="format_error">
-            <lookup type="GswClient" name="error">
-              <lookup type="GswUiServerInfo" name="client">
+            <lookup type="GswServer" name="error">
+              <lookup type="GswUiServerInfo" name="server">
                 GswUiServerInfo
               </lookup>
             </lookup>

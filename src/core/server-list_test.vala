@@ -45,23 +45,23 @@ public static int main (string[] args) {
 
   Test.add_func ("/core/ServerList/get()", () => {
     var list = make_server_list ();
-    var client1 = list.add ("localhost:27015");
-    var client2 = list.add ("localhost:27016");
+    var server1 = list.add ("localhost:27015");
+    var server2 = list.add ("localhost:27016");
 
-    assert (list.get (0) == client1);
-    assert (list.get (1) == client2);
+    assert (list.get (0) == server1);
+    assert (list.get (1) == server2);
   });
 
   Test.add_func ("/core/ServerList/iterator()", () => {
     var list = make_server_list ();
-    var client1 = list.add ("localhost:27015");
-    var client2 = list.add ("localhost:27016");
+    var server1 = list.add ("localhost:27015");
+    var server2 = list.add ("localhost:27016");
 
     var iterator = list.iterator ();
     assert_true (iterator.next ());
-    assert (iterator.get () == client1);
+    assert (iterator.get () == server1);
     assert_true (iterator.next ());
-    assert (iterator.get () == client2);
+    assert (iterator.get () == server2);
     assert_false (iterator.next ());
   });
 
@@ -75,50 +75,50 @@ public static int main (string[] args) {
       assert_cmpuint (added, EQ, 1);
     });
 
-    Client? added_signal_client = null;
-    list.added.connect ((client) => {
-      assert_nonnull (client);
-      added_signal_client = client;
+    Server? added_signal_server = null;
+    list.added.connect ((server) => {
+      assert_nonnull (server);
+      added_signal_server = server;
     });
 
-    list.removed.connect ((client) => {
+    list.removed.connect ((server) => {
       assert_not_reached ();
     });
 
-    var client = list.add ("localhost:27015");
+    var server = list.add ("localhost:27015");
 
     assert_cmpuint (list.get_n_items (), EQ, 1);
-    assert_nonnull (client);
-    assert (list[0] == client);
-    assert (added_signal_client == client);
+    assert_nonnull (server);
+    assert (list[0] == server);
+    assert (added_signal_server == server);
   });
 
   Test.add_func ("/core/ServerList/add()/duplicate", () => {
     var list = make_server_list ();
-    var client1 = list.add ("localhost:27015");
+    var server1 = list.add ("localhost:27015");
 
     list.items_changed.connect ((pos, removed, added) => {
       assert_not_reached ();
     });
 
-    list.added.connect ((client) => {
+    list.added.connect ((server) => {
       assert_not_reached ();
     });
 
-    list.removed.connect ((client) => {
+    list.removed.connect ((server) => {
       assert_not_reached ();
     });
 
-    var client2 = list.add ("localhost:27015");
+    var server2 = list.add ("localhost:27015");
 
     assert_cmpuint (list.get_n_items (), EQ, 1);
-    assert_nonnull (client1);
-    assert (client1 == client2);
+    assert_nonnull (server1);
+    assert (server1 == server2);
   });
 
   Test.add_func ("/core/ServerList/remove()", () => {
     var list = make_server_list ();
-    var client = list.add ("localhost:27015");
+    var server = list.add ("localhost:27015");
 
     list.items_changed.connect ((pos, removed, added) => {
       assert_cmpuint (list.get_n_items (), EQ, 0);
@@ -127,64 +127,64 @@ public static int main (string[] args) {
       assert_cmpuint (added, EQ, 0);
     });
 
-    list.added.connect ((client) => {
+    list.added.connect ((server) => {
       assert_not_reached ();
     });
 
-    Client? removed_signal_client = null;
-    list.removed.connect ((client) => {
-      assert_nonnull (client);
-      removed_signal_client = client;
+    Server? removed_signal_server = null;
+    list.removed.connect ((server) => {
+      assert_nonnull (server);
+      removed_signal_server = server;
     });
 
-    list.remove (client);
+    list.remove (server);
 
     assert_cmpuint (list.get_n_items (), EQ, 0);
-    assert_nonnull (removed_signal_client);
-    assert (removed_signal_client == client);
+    assert_nonnull (removed_signal_server);
+    assert (removed_signal_server == server);
   });
 
   Test.add_func ("/core/ServerList/remove()/not_found", () => {
     var list = make_server_list ();
-    var client = new Client (new Server ("localhost:27015"), list.querier_manager, list.protocol_registry, list.transport_registry, list.game_db, list.location_resolver);
+    var server = new Server (new ServerEndpoint ("localhost:27015"), list.querier_manager, list.protocol_registry, list.transport_registry, list.game_db, list.location_resolver);
 
     list.items_changed.connect ((pos, removed, added) => {
       assert_not_reached ();
     });
 
-    list.added.connect ((client) => {
+    list.added.connect ((server) => {
       assert_not_reached ();
     });
 
-    list.removed.connect ((client) => {
+    list.removed.connect ((server) => {
       assert_not_reached ();
     });
 
-    list.remove (client);
+    list.remove (server);
 
     assert_cmpuint (list.get_n_items (), EQ, 0);
   });
 
   Test.add_func ("/core/ServerList/find_by_address()", () => {
     var list = make_server_list ();
-    var client1 = list.add ("localhost:27015");
-    var client2 = list.add ("localhost:27016");
+    var server1 = list.add ("localhost:27015");
+    var server2 = list.add ("localhost:27016");
 
-    var found_client1 = list.find_by_address ("localhost:27015");
-    var found_client2 = list.find_by_address ("localhost:27016");
+    var found_server1 = list.find_by_address ("localhost:27015");
+    var found_server2 = list.find_by_address ("localhost:27016");
 
-    assert_nonnull (found_client1);
-    assert_nonnull (found_client2);
-    assert (found_client1 == client1);
-    assert (found_client2 == client2);
+    assert_nonnull (found_server1);
+    assert_nonnull (found_server2);
+    assert (found_server1 == server1);
+    assert (found_server2 == server2);
   });
 
   Test.add_func ("/core/ServerList/find_by_address()/not_found", () => {
     var list = make_server_list ();
     list.add ("localhost:27015");
 
-    var found_client = list.find_by_address ("localhost:27016");
-    assert_null (found_client);
+    var found_server = list.find_by_address ("localhost:27016");
+    assert_null (found_server);
   });
 
   Test.add_func ("/core/ServerList/exists()", () => {
@@ -205,7 +205,7 @@ public static int main (string[] args) {
 
   Test.add_func ("/core/ServerList/get_item_type()", () => {
     var list = make_server_list ();
-    assert (list.get_item_type () == typeof (Client));
+    assert (list.get_item_type () == typeof (Server));
   });
 
   Test.add_func ("/core/ServerList/get_n_items()", () => {
@@ -221,11 +221,11 @@ public static int main (string[] args) {
 
   Test.add_func ("/core/ServerList/get_item()", () => {
     var list = make_server_list ();
-    var client1 = list.add ("localhost:27015");
-    var client2 = list.add ("localhost:27016");
+    var server1 = list.add ("localhost:27015");
+    var server2 = list.add ("localhost:27016");
 
-    assert (list.get_item (0) == client1);
-    assert (list.get_item (1) == client2);
+    assert (list.get_item (0) == server1);
+    assert (list.get_item (1) == server2);
     assert_null (list.get_item (2));
   });
 
@@ -244,7 +244,7 @@ public static int main (string[] args) {
 
   Test.add_func ("/core/ServerList/items_changed/removal", () => {
     var list = make_server_list ();
-    var client = list.add ("localhost:27015");
+    var server = list.add ("localhost:27015");
 
     list.items_changed.connect ((pos, removed, added) => {
       assert_cmpuint (list.get_n_items (), EQ, 0);
@@ -253,7 +253,7 @@ public static int main (string[] args) {
       assert_cmpuint (added, EQ, 0);
     });
 
-    list.remove (client);
+    list.remove (server);
   });
 
   Test.run ();

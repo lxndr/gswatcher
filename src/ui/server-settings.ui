@@ -66,8 +66,8 @@
                     <property name="mnemonic-widget">console_port_spin</property>
                     <property name="xalign">1</property>
                     <binding name="sensitive">
-                      <lookup type="GswClient" name="is_console_supported">
-                        <lookup type="GswUiServerSettings" name="client">
+                      <lookup type="GswServer" name="is_console_supported">
+                        <lookup type="GswUiServerSettings" name="server">
                           GswUiServerSettings
                         </lookup>
                       </lookup>
@@ -91,8 +91,8 @@
                       </object>
                     </property>
                     <binding name="sensitive">
-                      <lookup type="GswClient" name="is_console_supported">
-                        <lookup type="GswUiServerSettings" name="client">
+                      <lookup type="GswServer" name="is_console_supported">
+                        <lookup type="GswUiServerSettings" name="server">
                           GswUiServerSettings
                         </lookup>
                       </lookup>
@@ -111,8 +111,8 @@
                     <property name="mnemonic-widget">console_password_entry</property>
                     <property name="xalign">1</property>
                     <binding name="sensitive">
-                      <lookup type="GswClient" name="is_console_supported">
-                        <lookup type="GswUiServerSettings" name="client">
+                      <lookup type="GswServer" name="is_console_supported">
+                        <lookup type="GswUiServerSettings" name="server">
                           GswUiServerSettings
                         </lookup>
                       </lookup>
@@ -130,8 +130,8 @@
                     <property name="input-purpose">GTK_INPUT_PURPOSE_PASSWORD</property>
                     <property name="visibility">False</property>
                     <binding name="sensitive">
-                      <lookup type="GswClient" name="is_console_supported">
-                        <lookup type="GswUiServerSettings" name="client">
+                      <lookup type="GswServer" name="is_console_supported">
+                        <lookup type="GswUiServerSettings" name="server">
                           GswUiServerSettings
                         </lookup>
                       </lookup>

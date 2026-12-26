@@ -22,36 +22,36 @@ namespace Gsw.Ui {
 
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/server-console.ui")]
 class ServerConsole : Widget {
-  public Client? _client;
+  public Server? _server;
 
   [GtkChild]
   private unowned TextView text_view;
 
   private Gee.BidirIterator<string>? history_iter;
 
-  public Client? client {
+  public Server? server {
     get {
-      return _client;
+      return _server;
     }
 
     set {
-      if (_client != null) {
-        _client.notify["console-command-history"].disconnect(handle_history_change);
-        _client.notify["console-log-buffer"].disconnect(handle_log_buffer_change);
+      if (_server != null) {
+        _server.notify["console-command-history"].disconnect(handle_history_change);
+        _server.notify["console-log-buffer"].disconnect(handle_log_buffer_change);
 
-        if (_client.console_log_buffer != null)
-          _client.console_log_buffer.changed.disconnect(scroll_to_bottom);
+        if (_server.console_log_buffer != null)
+          _server.console_log_buffer.changed.disconnect(scroll_to_bottom);
       }
 
-      _client = value;
+      _server = value;
 
-      if (_client != null) {
-        _client.notify["console-command-history"].connect(handle_history_change);
-        _client.notify["console-log-buffer"].connect(handle_log_buffer_change);
+      if (_server != null) {
+        _server.notify["console-command-history"].connect(handle_history_change);
+        _server.notify["console-log-buffer"].connect(handle_log_buffer_change);
         handle_log_buffer_change ();
 
-        if (_client.console_log_buffer != null) {
-          _client.console_log_buffer.changed.connect(scroll_to_bottom);
+        if (_server.console_log_buffer != null) {
+          _server.console_log_buffer.changed.connect(scroll_to_bottom);
           scroll_to_bottom ();
         }
       }
@@ -68,8 +68,8 @@ class ServerConsole : Widget {
   }
 
   private void handle_log_buffer_change () {
-    if (_client.console_log_buffer != null)
-      text_view.buffer = _client.console_log_buffer;
+    if (_server.console_log_buffer != null)
+      text_view.buffer = _server.console_log_buffer;
   }
 
   private void handle_history_change () {
@@ -78,21 +78,21 @@ class ServerConsole : Widget {
 
   [GtkCallback]
   private void entry_activated (Entry entry) {
-    client.send_console_command (entry.text);
+    server.send_console_command (entry.text);
     entry.text = "";
   }
 
   [GtkCallback]
   private void entry_icon_released (Entry entry, EntryIconPosition icon_pos) {
     if (icon_pos == EntryIconPosition.SECONDARY) {
-      client.send_console_command (entry.text);
+      server.send_console_command (entry.text);
       entry.text = "";
     }
   }
 
   [GtkCallback]
   private bool entry_key_pressed (EventControllerKey controller, uint keyval, uint keycode, Gdk.ModifierType state) {
-    if (client == null)
+    if (server == null)
       return false;
 
     var entry = (Entry) controller.widget;
@@ -107,7 +107,7 @@ class ServerConsole : Widget {
             return true;
           }
         } else {
-          history_iter = client.console_command_history.bidir_list_iterator ();
+          history_iter = server.console_command_history.bidir_list_iterator ();
 
           if (!history_iter.last ()) {
             history_iter = null;

@@ -22,7 +22,7 @@ namespace Gsw.Ui {
 
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/server-settings.ui")]
 class ServerSettings : Widget {
-  private Client? _client;
+  private Server? _server;
   private Gee.List<Binding> bindings = new Gee.ArrayList<Binding> ();
 
   [GtkChild]
@@ -49,13 +49,13 @@ class ServerSettings : Widget {
     base.dispose ();
   }
 
-  public Client? client {
+  public Server? server {
     get {
-      return _client;
+      return _server;
     }
 
     set {
-      if (_client != null) {
+      if (_server != null) {
         foreach (var binding in bindings) {
           binding.unbind ();
         }
@@ -63,15 +63,15 @@ class ServerSettings : Widget {
         bindings.clear ();
       }
 
-      _client = value;
+      _server = value;
 
-      if (_client != null) {
+      if (_server != null) {
         bindings.add_all_array ({
-          _client.bind_property ("console-port", console_port_spin, "value", BIDIRECTIONAL | SYNC_CREATE),
-          _client.bind_property ("console-password", console_password_entry, "text", BIDIRECTIONAL | SYNC_CREATE),
-          _client.bind_property ("notify-server-online", notify_server_online_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
-          _client.bind_property ("notify-server-offline", notify_server_offline_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
-          _client.bind_property ("notify-player-slot-available", notify_player_slot_available_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
+          _server.bind_property ("console-port", console_port_spin, "value", BIDIRECTIONAL | SYNC_CREATE),
+          _server.bind_property ("console-password", console_password_entry, "text", BIDIRECTIONAL | SYNC_CREATE),
+          _server.bind_property ("notify-server-online", notify_server_online_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
+          _server.bind_property ("notify-server-offline", notify_server_offline_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
+          _server.bind_property ("notify-player-slot-available", notify_player_slot_available_switch, "active", BIDIRECTIONAL | SYNC_CREATE),
         });
       }
     }

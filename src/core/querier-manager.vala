@@ -50,12 +50,12 @@ public class QuerierManager : Object {
     if (timer_source != 0)
       Source.remove (timer_source);
 
-    // A client may release its manager before its remaining detection probes.
+    // A server may release its manager before its remaining detection probes.
     foreach (var querier in queriers)
       querier.weak_unref ((WeakNotify) remove_querier);
   }
 
-  public Querier create_querier (Server server, string protocol_id) throws Error {
+  public Querier create_querier (ServerEndpoint endpoint, string protocol_id) throws Error {
     var desc = protocol_registry.lookup (protocol_id);
     QueryProtocol? protocol = null;
     if (desc != null && desc.feature == QUERY) {
@@ -69,11 +69,11 @@ public class QuerierManager : Object {
     if (protocol == null || protocol.info == null || protocol.info.feature != QUERY)
       throw new QuerierError.SETUP (_("The %s query protocol is unavailable."), desc?.name ?? protocol_id);
 
-    var transport = transport_registry.create_net_transport (protocol.info.transport, server.host, server.qport);
+    var transport = transport_registry.create_net_transport (protocol.info.transport, endpoint.host, endpoint.qport);
     if (transport == null)
       throw new QuerierError.SETUP (_("The %s transport is unavailable for the %s query protocol."), protocol.info.transport, protocol.info.name);
 
-    var querier = new Querier (server, protocol, transport, game_db);
+    var querier = new Querier (endpoint, protocol, transport, game_db);
     querier.weak_ref ((WeakNotify) remove_querier);
     queriers.add (querier);
 
@@ -99,7 +99,7 @@ public class QuerierManager : Object {
     }
   }
 
-  // The polling source must not keep the manager alive after its clients leave.
+  // The polling source must not keep the manager alive after its servers leave.
   private static uint start_update_timer (QuerierManager manager) {
     unowned var owner = manager;
     return Timeout.add (manager.update_interval, () => {
@@ -109,18 +109,18 @@ public class QuerierManager : Object {
   }
 
   private void update_tick () {
-    // Wait for all probes of a server to finish before starting a new round.
-    var pending_servers = new HashSet<Server> ();
+    // Wait for all probes of an endpoint to finish before starting a new round.
+    var pending_endpoints = new HashSet<ServerEndpoint> ();
     foreach (var querier in queriers) {
       if (querier.pending)
-        pending_servers.add (querier.server);
+        pending_endpoints.add (querier.endpoint);
     }
 
     foreach (var querier in queriers) {
-      if (pending_servers.contains (querier.server))
+      if (pending_endpoints.contains (querier.endpoint))
         continue;
 
-      log (Config.LOG_DOMAIN, LEVEL_DEBUG, "querying %s:%d", querier.server.host, querier.server.qport);
+      log (Config.LOG_DOMAIN, LEVEL_DEBUG, "querying %s:%d", querier.endpoint.host, querier.endpoint.qport);
       querier.query ();
     }
   }

@@ -22,7 +22,7 @@ namespace Gsw.Ui {
 
 [GtkTemplate (ui = "/io/github/lxndr/gswatcher/ui/player-list.ui")]
 class PlayerList : Widget {
-  private Client? _client;
+  private Server? _server;
 
   [GtkChild]
   private unowned SingleSelection selection;
@@ -54,22 +54,22 @@ class PlayerList : Widget {
     base.dispose ();
   }
 
-  public Client? client {
+  public Server? server {
     get {
-      return _client;
+      return _server;
     }
 
     set {
-      if (_client != null) {
-        _client.plist_fields.items_changed.disconnect (plist_fields_change);
-        plist_fields_change (0, _client.plist_fields.get_n_items (), 0);
+      if (_server != null) {
+        _server.plist_fields.items_changed.disconnect (plist_fields_change);
+        plist_fields_change (0, _server.plist_fields.get_n_items (), 0);
       }
 
-      _client = value;
+      _server = value;
 
-      if (_client != null) {
-        _client.plist_fields.items_changed.connect (plist_fields_change);
-        plist_fields_change (0, 0, _client.plist_fields.get_n_items ());
+      if (_server != null) {
+        _server.plist_fields.items_changed.connect (plist_fields_change);
+        plist_fields_change (0, 0, _server.plist_fields.get_n_items ());
       }
     }
   }
@@ -82,7 +82,7 @@ class PlayerList : Widget {
 
     for (var i = 0; i < added; i++) {
       var index = position + i;
-      var field = (PlayerField) client.plist_fields.get_item (index);
+      var field = (PlayerField) server.plist_fields.get_item (index);
       var column = create_column (field, i == 0);
       view.insert_column (index, column);
     }
@@ -202,8 +202,8 @@ class PlayerList : Widget {
   private PlayerField? find_main_field () {
     uint main_pos;
 
-    if (client.plist_fields.find_with_equal_func (null, (item) => ((PlayerField) item).main, out main_pos)) {
-      return (PlayerField) client.plist_fields.get_item (main_pos);
+    if (server.plist_fields.find_with_equal_func (null, (item) => ((PlayerField) item).main, out main_pos)) {
+      return (PlayerField) server.plist_fields.get_item (main_pos);
     }
 
     return null;

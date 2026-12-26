@@ -34,32 +34,32 @@ private struct ServerWatcherRecord {
 }
 
 public class ServerWatcher : Object {
-  public ServerList client_list { get; construct; }
-  private Gee.Map<Client, ServerWatcherRecord?> server_records;
+  public ServerList server_list { get; construct; }
+  private Gee.Map<Server, ServerWatcherRecord?> server_records;
 
-  public signal void online (Client client);
-  public signal void offline (Client client);
-  public signal void player_slot_available (Client client);
+  public signal void online (Server server);
+  public signal void offline (Server server);
+  public signal void player_slot_available (Server server);
 
   construct {
-    server_records = new Gee.HashMap<Client, ServerWatcherRecord?> ();
+    server_records = new Gee.HashMap<Server, ServerWatcherRecord?> ();
 
-    client_list.added.connect (on_server_added);
-    client_list.removed.connect (on_server_removed);
+    server_list.added.connect (on_server_added);
+    server_list.removed.connect (on_server_removed);
   }
 
-  public ServerWatcher (ServerList client_list) {
-    Object (client_list : client_list);
+  public ServerWatcher (ServerList server_list) {
+    Object (server_list : server_list);
   }
 
   ~ServerWatcher () {
     clear_server_records ();
   }
 
-  private void on_server_added (Client client) {
-    var online_change_handler_id = client.notify["online"].connect (() => on_online_change (client));
-    var num_players_handler_id = client.sinfo.notify["num-players"].connect (() => on_player_count_change (client));
-    var max_players_handler_id = client.sinfo.notify["max-players"].connect (() => on_player_count_change (client));
+  private void on_server_added (Server server) {
+    var online_change_handler_id = server.notify["online"].connect (() => on_online_change (server));
+    var num_players_handler_id = server.sinfo.notify["num-players"].connect (() => on_player_count_change (server));
+    var max_players_handler_id = server.sinfo.notify["max-players"].connect (() => on_player_count_change (server));
 
     var record = ServerWatcherRecord () {
       online_change_handler_id = online_change_handler_id,
@@ -69,59 +69,59 @@ public class ServerWatcher : Object {
       prev_online = UNKNOWN,
     };
 
-    server_records.set (client, record);
+    server_records.set (server, record);
   }
 
-  private void on_server_removed (Client client) {
+  private void on_server_removed (Server server) {
     ServerWatcherRecord? record;
-    server_records.unset (client, out record);
-    disconnect_all_client_signals (client, record);
+    server_records.unset (server, out record);
+    disconnect_all_server_signals (server, record);
   }
 
-  private void on_online_change (Client client) {
-    var record = server_records.get (client);
+  private void on_online_change (Server server) {
+    var record = server_records.get (server);
 
     // first online status change is skipped
 
-    if (client.online) {
+    if (server.online) {
       if (record.prev_online == OFFLINE) {
-        online (client);
+        online (server);
       }
     } else {
       if (record.prev_online == ONLINE) {
-        offline (client);
+        offline (server);
       }
     }
 
-    record.prev_online = client.online ? ServerOnlineStatus.ONLINE : ServerOnlineStatus.OFFLINE;
-    server_records.set (client, record);
+    record.prev_online = server.online ? ServerOnlineStatus.ONLINE : ServerOnlineStatus.OFFLINE;
+    server_records.set (server, record);
   }
 
-  private void on_player_count_change (Client client) {
-    var record = server_records.get (client);
+  private void on_player_count_change (Server server) {
+    var record = server_records.get (server);
 
-    var has_slots = client.sinfo.num_players < client.sinfo.max_players;
+    var has_slots = server.sinfo.num_players < server.sinfo.max_players;
 
     if (!record.prev_has_slots && has_slots) {
-      player_slot_available (client);
+      player_slot_available (server);
     }
 
     record.prev_has_slots = has_slots;
-    server_records.set (client, record);
+    server_records.set (server, record);
   }
 
   private void clear_server_records () {
     foreach (var entry in server_records.entries) {
-      var client = entry.key;
+      var server = entry.key;
       var record = entry.value;
-      disconnect_all_client_signals (client, record);
+      disconnect_all_server_signals (server, record);
     }
   }
   
-  private void disconnect_all_client_signals (Client client, ServerWatcherRecord record) {
-    client.disconnect (record.online_change_handler_id);
-    client.sinfo.disconnect (record.num_players_handler_id);
-    client.sinfo.disconnect (record.max_players_handler_id);
+  private void disconnect_all_server_signals (Server server, ServerWatcherRecord record) {
+    server.disconnect (record.online_change_handler_id);
+    server.sinfo.disconnect (record.num_players_handler_id);
+    server.sinfo.disconnect (record.max_players_handler_id);
   }
 }
 

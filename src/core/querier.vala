@@ -33,7 +33,7 @@ public errordomain QuerierError {
 }
 
 public class Querier : Object {
-  public Server server { get; construct; }
+  public ServerEndpoint endpoint { get; construct; }
   public QueryProtocol protocol { get; construct; }
   public NetTransport transport { get; construct; }
   public GameDb game_db { get; construct; }
@@ -76,9 +76,9 @@ public class Querier : Object {
     query ();
   }
 
-  public Querier (Server server, QueryProtocol protocol, NetTransport transport, GameDb game_db) {
+  public Querier (ServerEndpoint endpoint, QueryProtocol protocol, NetTransport transport, GameDb game_db) {
     Object (
-      server : server,
+      endpoint : endpoint,
       protocol : protocol,
       transport : transport,
       game_db : game_db
@@ -146,7 +146,7 @@ public class Querier : Object {
     if (!pending)
       return;
 
-    log (Config.LOG_DOMAIN, LEVEL_DEBUG, "Failed to query %s:%u: %s", server.host, server.qport, err.message);
+    log (Config.LOG_DOMAIN, LEVEL_DEBUG, "Failed to query %s:%u: %s", endpoint.host, endpoint.qport, err.message);
     fail (describe_transport_error (err));
   }
 
@@ -154,24 +154,24 @@ public class Querier : Object {
     if (err is NetTransportError.NO_IPV4)
       return new QuerierError.RESOLVING ("%s", err.message);
     if (err is ResolverError.NOT_FOUND || err is IOError.HOST_NOT_FOUND)
-      return new QuerierError.RESOLVING (_("Could not resolve “%s”. Check the server address."), server.host);
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. Check the server address."), endpoint.host);
     if (err is ResolverError.TEMPORARY_FAILURE)
-      return new QuerierError.RESOLVING (_("Could not resolve “%s”. The DNS service is temporarily unavailable."), server.host);
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. The DNS service is temporarily unavailable."), endpoint.host);
     if (err is ResolverError)
-      return new QuerierError.RESOLVING (_("Could not resolve “%s”. %s"), server.host, err.message);
+      return new QuerierError.RESOLVING (_("Could not resolve “%s”. %s"), endpoint.host, err.message);
 
     if (err is NetTransportError)
       return new QuerierError.SENDING ("%s", err.message);
     if (err is IOError.NETWORK_UNREACHABLE)
       return new QuerierError.SENDING (_("The network is unreachable. Check your network connection."));
     if (err is IOError.HOST_UNREACHABLE)
-      return new QuerierError.SENDING (_("Could not reach %s."), server.host);
+      return new QuerierError.SENDING (_("Could not reach %s."), endpoint.host);
     if (err is IOError.CONNECTION_REFUSED)
-      return new QuerierError.SENDING (_("Connection to %s:%u was refused."), server.host, server.qport);
+      return new QuerierError.SENDING (_("Connection to %s:%u was refused."), endpoint.host, endpoint.qport);
     if (err is IOError.PERMISSION_DENIED)
-      return new QuerierError.SENDING (_("Permission to send a query to %s:%u was denied."), server.host, server.qport);
+      return new QuerierError.SENDING (_("Permission to send a query to %s:%u was denied."), endpoint.host, endpoint.qport);
 
-    return new QuerierError.SENDING (_("Could not query %s:%u. %s"), server.host, server.qport, err.message);
+    return new QuerierError.SENDING (_("Could not query %s:%u. %s"), endpoint.host, endpoint.qport, err.message);
   }
 
   private void on_data_received (uint8[] data) {
@@ -241,7 +241,7 @@ public class Querier : Object {
     timeout_id = 0;
     switch (response) {
       case Response.NONE:
-        fail (new QuerierError.TIMEOUT (_("No response from %s:%u within %u seconds."), server.host, server.qport, TIMEOUT_MS / 1000));
+        fail (new QuerierError.TIMEOUT (_("No response from %s:%u within %u seconds."), endpoint.host, endpoint.qport, TIMEOUT_MS / 1000));
         break;
       case Response.INVALID:
         fail (new QuerierError.INVALID_RESPONSE (_("The server returned an invalid %s response."), protocol.info.name));
