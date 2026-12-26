@@ -28,13 +28,14 @@ public enum ProtocolFeature {
   QUERY,
   CONSOLE;
 
-  public static ProtocolFeature parse_nick (string nick) {
+  public static ProtocolFeature parse_nick (string nick) throws IOError {
     var enumc = (EnumClass) typeof (ProtocolFeature).class_ref ();
     var eval = enumc.get_value_by_nick (nick);
 
-    return eval == null
-      ? ProtocolFeature.QUERY
-      : (ProtocolFeature) eval.value;
+    if (eval == null)
+      throw new IOError.INVALID_DATA ("unknown protocol feature '%s'", nick);
+
+    return (ProtocolFeature) eval.value;
   }
 }
 

@@ -271,29 +271,47 @@ public class GlobalRoutine {
 public class GlobalObject {
   private unowned LuaEx vm;
   private string path;
-  private string[] path_parts;
+  private int initial_top;
   private void* object_pointer;
 
-  public GlobalObject(LuaEx vm, string path) throws Error {
+  public GlobalObject (LuaEx vm, string path) throws Error {
     this.vm = vm;
     this.path = path;
-    this.path_parts = path.split (".");
+    initial_top = vm.get_top ();
 
     vm.push_globaltable ();
 
-    foreach (var path_part in this.path_parts) {
-      assert_cmpstr (path_part, NE, "");
-      var type = vm.get_field (-1, path_part);
-
-      if (type != Lua.Type.TABLE)
-        throw new LuaError.MISSING_GLOBAL ("global '%s' is not object", path);
+    foreach (var part in path.split (".")) {
+      if (part == "" || push_field (part) != Lua.Type.TABLE)
+        throw new LuaError.MISSING_GLOBAL ("global '%s' must be a table", path);
+      vm.remove (-2);
     }
 
     object_pointer = vm.to_pointer (-1);
   }
 
-  ~GlobalObject() {
-    vm.pop (path_parts.length + 1);
+  ~GlobalObject () {
+    vm.set_top (initial_top);
+  }
+
+  // A field lookup can run an __index metamethod that raises a Lua error.
+  private static int lua_get_field (Lua vm) {
+    vm.get_table (1);
+    return 1;
+  }
+
+  private Lua.Type push_field (string name) throws LuaError {
+    vm.push_cfunction (lua_get_field);
+    vm.push_value (-2);
+    vm.push_string (name);
+
+    if (vm.pcall (2, 1, 0) != OK) {
+      var message = vm.to_string (-1)?.make_valid () ?? "unknown Lua error";
+      vm.pop (1);
+      throw new LuaError.RUNTIME_ERROR ("failed to read '%s': %s", name, message);
+    }
+
+    return vm.type (-1);
   }
 
   private bool is_valid_object {
@@ -303,7 +321,7 @@ public class GlobalObject {
   }
 
   private void require_prop (string name) throws Error requires (is_valid_object) {
-    var type = vm.get_field (-1, name);
+    var type = push_field (name);
 
     if (type == Lua.Type.NIL || type == Lua.Type.NONE) {
       vm.pop (1);
@@ -313,16 +331,35 @@ public class GlobalObject {
 
   public string require_string (string name) throws Error {
     require_prop (name);
-    var str = vm.l_check_string (-1);
-    vm.pop (1);
-    return str;
+    try {
+      if (vm.type (-1) != Lua.Type.STRING)
+        throw new LuaError.RUNTIME_ERROR ("'%s.%s' must be a string", path, name);
+
+      size_t length;
+      unowned string value = vm.to_lstring (-1, out length);
+      if (length == 0 || !value.validate_len (length))
+        throw new LuaError.RUNTIME_ERROR ("'%s.%s' must be a non-empty UTF-8 string", path, name);
+
+      return value;
+    } finally {
+      vm.pop (1);
+    }
   }
 
   public uint32 require_uint32 (string name) throws Error {
     require_prop (name);
-    var num = (uint32) vm.l_check_integer (-1);
-    vm.pop (1);
-    return num;
+    try {
+      if (!vm.is_integer (-1))
+        throw new LuaError.RUNTIME_ERROR ("'%s.%s' must be an integer", path, name);
+
+      var value = vm.to_integer (-1);
+      if (value < 0 || value > uint32.MAX)
+        throw new LuaError.RUNTIME_ERROR ("'%s.%s' is out of range for uint32", path, name);
+
+      return (uint32) value;
+    } finally {
+      vm.pop (1);
+    }
   }
 }
 

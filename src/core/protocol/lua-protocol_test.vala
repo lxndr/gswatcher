@@ -40,6 +40,72 @@ public static int main (string[] args) {
     }
   });
 
+  Test.add_func ("/core/protocol/lua_protocol/invalid_metadata", () => {
+    assert_invalid_protocol_info ("protocol.id = false", "protocol.id");
+    assert_invalid_protocol_info ("protocol.name = {}", "protocol.name");
+    assert_invalid_protocol_info ("protocol.transport = function() end", "protocol.transport");
+    assert_invalid_protocol_info ("protocol.feature = 1", "protocol.feature");
+    assert_invalid_protocol_info ("protocol.id = nil", "protocol.id");
+    assert_invalid_protocol_info ("protocol.name = ''", "protocol.name");
+    assert_invalid_protocol_info ("protocol.transport = 'udp' .. string.char(0)", "protocol.transport");
+    assert_invalid_protocol_info ("protocol.id = string.char(255)", "protocol.id");
+    assert_invalid_protocol_info ("protocol.feature = 'unknown'", "feature");
+    assert_invalid_protocol_info ("protocol = false", "protocol");
+    assert_invalid_protocol_info ("protocol = nil", "protocol");
+  });
+
+  Test.add_func ("/core/protocol/lua_protocol/metadata_lookup", () => {
+    assert_invalid_protocol_info (
+      """
+      protocol = setmetatable({}, { __index = function() error("bad field") end })
+      """, "bad field"
+    );
+    assert_invalid_protocol_info (
+      """
+      protocol = nil
+      setmetatable(_G, { __index = function() error("bad global") end })
+      """, "bad global"
+    );
+    assert_invalid_protocol_info (
+      """
+      protocol = setmetatable({}, { __index = function() error({}) end })
+      """, "unknown Lua error"
+    );
+    assert_loads_protocol ("protocol = setmetatable({}, { __index = protocol })");
+  });
+
+  Test.add_func ("/core/protocol/global_object/stack_after_errors", () => {
+    var vm = new LuaEx ();
+    assert_true (vm.l_do_string ("data = { bad = false, negative = -1, large = 4294967296, max = 4294967295 }") == Lua.Status.OK);
+    vm.push_string ("sentinel");
+
+    try {
+      new GlobalObject (vm, "missing.nested");
+      assert_not_reached ();
+    } catch (Error err) {
+      assert_true (err is LuaError.MISSING_GLOBAL);
+    }
+
+    try {
+      var obj = new GlobalObject (vm, "data");
+      string[] invalid = { "bad", "negative", "large" };
+      foreach (var name in invalid) {
+        try {
+          obj.require_uint32 (name);
+          assert_not_reached ();
+        } catch (Error err) {
+          assert_true (err is LuaError.RUNTIME_ERROR);
+        }
+      }
+      assert_true (obj.require_uint32 ("max") == uint32.MAX);
+    } catch (Error err) {
+      assert_no_error (err);
+    }
+
+    assert_cmpint (vm.get_top (), EQ, 1);
+    assert_cmpstr (vm.to_string (-1), EQ, "sentinel");
+  });
+
   Test.add_func ("/core/protocol/lua_protocol/base_loaders_are_unavailable", () => {
     assert_loads_protocol (
       """
@@ -206,6 +272,21 @@ private void assert_released (owned LuaProtocol protocol) {
   assert_null (weak_protocol.get ());
 }
 
+private void assert_invalid_protocol_info (string script, string expected) {
+  string? path = null;
+  try {
+    path = write_protocol_script (script);
+    new DummyLuaProtocol (path);
+    assert_not_reached ();
+  } catch (Error err) {
+    assert_true (err is LuaProtocolError.INVALID_PROTOCOL_INFO);
+    assert_true (err.message.contains (expected));
+  } finally {
+    if (path != null)
+      FileUtils.remove (path);
+  }
+}
+
 private void assert_loads_protocol (string script) {
   string? path = null;
 
@@ -227,7 +308,7 @@ private void assert_loads_protocol (string script) {
 
 private string write_protocol_script (string script) throws FileError {
   var path = "lua-protocol-test-%d.lua".printf (script_count++);
-  FileUtils.set_contents (path, script +
+  FileUtils.set_contents (path,
     """
     protocol = {
       id = "lua-protocol-test",
@@ -235,7 +316,7 @@ private string write_protocol_script (string script) throws FileError {
       transport = "udp",
       feature = "query",
     }
-    """
+    """ + script
   );
 
   return path;

@@ -74,6 +74,8 @@ public class Lua {
   public Lua ();
 
   public int absindex (int index);
+  [CCode (cname = "lua_gettable")]
+  public Type get_table (int index);
   [CCode (cname = "lua_getfield")]
   public Type get_field (int index, string k);
   [CCode (cname = "lua_tonumber")]
@@ -82,6 +84,8 @@ public class Lua {
   public Integer to_integer (int index);
   [CCode (cname = "lua_tostring")]
   public unowned string to_string (int index);
+  [CCode (cname = "lua_tolstring")]
+  public unowned string to_lstring (int index, out size_t length);
 
   /**
    * Converts the value at the given index to a generic C pointer (void*).
