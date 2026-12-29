@@ -17,11 +17,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/core/geo-location-resolver/maxmind-location-resolver.vala:40
+#: src/core/geo-location-resolver/maxmind-location-resolver.vala:52
 msgid "failed to find GeoIP database"
 msgstr "impossible de trouver la base de données GeoIP"
 
-#: src/core/geo-location-resolver/maxmind-location-resolver.vala:48
+#: src/core/geo-location-resolver/maxmind-location-resolver.vala:51
 msgid "failed to load GeoIP database"
 msgstr "impossible de charger la base de données GeoIP"
 
@@ -151,10 +151,6 @@ msgstr "La réponse du serveur est incomplète."
 #, c-format
 msgid "Could not process the server response using the %s protocol."
 msgstr "Impossible de traiter la réponse du serveur avec le protocole %s."
-
-#: src/ui/about.vala:73
-msgid "IP to location data provided by MaxMind"
-msgstr "Données de localisation IP fournies par MaxMind"
 
 #: src/ui/about.vala:87 src/ui/about.vala:100
 msgid "IP to location"

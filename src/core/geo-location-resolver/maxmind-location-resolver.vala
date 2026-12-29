@@ -19,77 +19,88 @@
 namespace Gsw {
 
 public class MaxMindLocationResolver : Object, GeoLocationResolver {
-  private GeoIP? geoip;
+  private const string[] DATABASES = {
+    "GeoIP/GeoIP2-City.mmdb",
+    "GeoIP/GeoLite2-City.mmdb",
+    "GeoIP/dbip-city-lite.mmdb",
+    "GeoIP/GeoIP2-Country.mmdb",
+    "GeoIP/GeoLite2-Country.mmdb",
+    "GeoIP/dbip-country-lite.mmdb",
+  };
+
+  private MMDB.Database db;
+  private bool is_open;
 
   public Error? init_error;
 
   construct {
-    lock (geoip) {
-      var db_fname = find_file_in_data_dirs ("GeoIP/GeoIPCity.dat");
+    bool found = false;
+    foreach (var name in DATABASES) {
+      var filename = find_file_in_data_dirs (name);
+      if (filename == null)
+        continue;
 
-      if (db_fname == null) {
-        db_fname = find_file_in_data_dirs ("GeoIP/GeoIP.dat");
-      }
-
-      if (db_fname == null) {
-        init_error = new IOError.FAILED (_("failed to find GeoIP database"));
-        log (Config.LOG_DOMAIN, LEVEL_WARNING, init_error.message);
+      found = true;
+      if (MMDB.open (filename, MMDB.MODE_MMAP, out db) == MMDB.SUCCESS) {
+        is_open = true;
         return;
       }
-
-      geoip = new GeoIP.open (db_fname, STANDARD | SILENCE);
-
-      if (geoip == null) {
-        init_error = new IOError.FAILED (_("failed to load GeoIP database"));
-        log (Config.LOG_DOMAIN, LEVEL_WARNING, init_error.message);
-      }
     }
+
+    init_error = new IOError.FAILED (found
+      ? _("failed to load GeoIP database")
+      : _("failed to find GeoIP database"));
+    log (Config.LOG_DOMAIN, LEVEL_WARNING, "%s", init_error.message);
+  }
+
+  ~MaxMindLocationResolver () {
+    if (is_open)
+      db.close ();
+  }
+
+  private bool lookup (string addr, out MMDB.Entry entry) {
+    entry = {};
+    if (!is_open)
+      return false;
+
+    int gai_error, mmdb_error;
+    var result = db.lookup_string (addr, out gai_error, out mmdb_error);
+    if (gai_error != 0 || mmdb_error != MMDB.SUCCESS || !result.found_entry)
+      return false;
+
+    entry = result.entry;
+    return true;
+  }
+
+  private static string? get_string (MMDB.Entry entry, string section, string field, string? language = null) {
+    MMDB.EntryData data;
+    if (entry.get_value (out data, section, field, language) != MMDB.SUCCESS ||
+        !data.has_data || data.type != MMDB.DATA_TYPE_UTF8_STRING || data.data_size == 0)
+      return null;
+
+    // MMDB strings point into the mapped file and have no trailing NUL.
+    return data.utf8_string.substring (0, (long) data.data_size);
   }
 
   public string? country_code_by_ip (string addr) {
-    lock (geoip) {
-      if (geoip == null)
-        return "";
+    MMDB.Entry entry;
+    if (!lookup (addr, out entry))
+      return "";
 
-      switch (geoip.database_edition ()) {
-        case GeoIP.Edition.CITY_REV1: {
-          var rec = geoip.record_by_addr (addr);
-          return rec == null ? "" : rec.country_code;
-        }
-        case GeoIP.Edition.COUNTRY: {
-          var country_id = geoip.id_by_addr (addr);
-          return GeoIP.code_by_id (country_id);
-        }
-        default:
-          return "";
-      }
-    }
+    return get_string (entry, "country", "iso_code") ?? "";
   }
 
   public string? location_by_ip (string addr) {
-    lock (geoip) {
-      if (geoip == null)
-        return "";
+    MMDB.Entry entry;
+    if (!lookup (addr, out entry))
+      return "";
 
-      switch (geoip.database_edition ()) {
-        case GeoIP.Edition.CITY_REV1: {
-          var record = geoip.record_by_addr (addr);
+    var country = get_string (entry, "country", "names", "en");
+    var city = get_string (entry, "city", "names", "en");
+    if (country == null)
+      return city ?? "";
 
-          if (record == null)
-            return "";
-
-          return record.city == null
-            ? record.country_name
-            : "%s, %s".printf (record.country_name, record.city);
-        }
-        case GeoIP.Edition.COUNTRY: {
-          var country_id = geoip.id_by_addr (addr);
-          return GeoIP.name_by_id (country_id);
-        }
-        default:
-          return "";
-      }
-    }
+    return city == null ? country : "%s, %s".printf (country, city);
   }
 }
 

@@ -27,7 +27,7 @@ jobs:
       - name: Setup dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build cmake gettext desktop-file-utils appstream-util valac imagemagick libgee-0.8-dev libgtk-4-dev libadwaita-1-dev liblua5.4-dev libgeoip-dev
+          sudo apt-get install -y meson ninja-build cmake gettext desktop-file-utils appstream-util valac imagemagick libgee-0.8-dev libgtk-4-dev libadwaita-1-dev liblua5.4-dev libmaxminddb-dev
 
       - name: Extract version
         run: |
@@ -101,9 +101,10 @@ jobs:
             libgee:p
             libadwaita:p
             lua:p
-            geoip:p
+            libmaxminddb:p
             imagemagick:p
             inkscape:p
+            curl:
             zip:
 
       - name: Extract version
@@ -138,9 +139,7 @@ jobs:
           cp -r /${{ matrix.sys }}/share/icons stage/share && rm -r stage/share/icons/Adwaita/cursors
           cp -r /${{ matrix.sys }}/share/locale stage/share
 
-          mkdir -p stage/share/GeoIP
-          wget -O /tmp/GeoIPCity.dat.gz https://sources.archlinux.org/other/packages/geoip-database/20250129/GeoIPCity.dat.gz
-          gzip -dc /tmp/GeoIPCity.dat.gz > stage/share/GeoIP/GeoIPCity.dat
+          sh build-aux/download-geoip.sh stage/share/GeoIP
 
           wget -O /tmp/flags_1.0.4.tar.xz http://packages.linuxmint.com/pool/main/f/flags/flags_1.0.4.tar.xz
           tar -xf /tmp/flags_1.0.4.tar.xz -C /tmp && cp -r /tmp/flags/usr/share/iso-flag-png stage/share

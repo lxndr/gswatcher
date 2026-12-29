@@ -51,6 +51,13 @@ core_sources += configure_file(
   configuration: conf_data,
 )
 
+test('core/geo-location-resolver/maxmind', executable(
+  'maxmind-location-resolver_test',
+  core_sources,
+  'geo-location-resolver/maxmind-location-resolver_test.vala',
+  dependencies : dependencies,
+), env: {'G_TEST_SRCDIR': meson.current_source_dir() / 'geo-location-resolver' / 'test-data'})
+
 test('core/utils/hashable-string-map', executable(
   'hashable-string-map_test',
   core_sources,

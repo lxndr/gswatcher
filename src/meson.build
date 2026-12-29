@@ -12,7 +12,7 @@ dependencies = [
   dependency('pango', version : '>=1.50.6'),
   dependency('gee-0.8', version : '>=0.20.4'),
   dependency('lua', version : '>=5.4'),
-  dependency('geoip', version : '>=1.6.12'),
+  dependency('libmaxminddb', version : '>=1.5.2'),
   meson.get_compiler('c').find_library('m', required: false),
 ]
 

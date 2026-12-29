@@ -69,8 +69,9 @@ namespace Gsw.Ui {
     };
 
     string[] acknowledgements = {
-      _("IP to location data provided by MaxMind") + " https://www.maxmind.com/",
-      null,
+      "MaxMind GeoIP2 / GeoLite2 https://www.maxmind.com/",
+      "DB-IP City Lite https://db-ip.com/",
+      "DB-IP (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/",
     };
 
 #if GSW_ADWAITA_1_5_SUPPORTED
@@ -83,7 +84,7 @@ namespace Gsw.Ui {
     dlg.license_type = License.AGPL_3_0;
     dlg.issue_url = Config.ISSUES;
     dlg.debug_info = format_debug_info (transports, protocols);
-    dlg.add_acknowledgement_section (_("IP to location"), {acknowledgements[0]});
+    dlg.add_acknowledgement_section (_("IP to location"), acknowledgements);
     dlg.present (win);
 #elif GSW_ADWAITA_1_2_SUPPORTED
     var dlg = new Adw.AboutWindow ();
@@ -96,7 +97,7 @@ namespace Gsw.Ui {
     dlg.issue_url = Config.ISSUES;
     dlg.debug_info = format_debug_info (transports, protocols);
     dlg.transient_for = win;
-    dlg.add_acknowledgement_section (_("IP to location"), {acknowledgements[0]});
+    dlg.add_acknowledgement_section (_("IP to location"), acknowledgements);
     dlg.present ();
 #else
     var dlg = new AboutDialog ();

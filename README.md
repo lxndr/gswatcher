@@ -50,9 +50,26 @@ sudo snap install gswatcher
 
 There are Windows portable builds available in Release section. Be warned that some features don't work like notifications.
 
+### Server locations
+
+Game Server Watcher looks up IPv4 and IPv6 addresses locally. Snap and Windows
+portable builds include a city database. For other installations, put an
+uncompressed `.mmdb` file in `~/.local/share/GeoIP/` or `/usr/share/GeoIP/`
+and restart the app. Legacy `.dat` files are no longer supported.
+
+The app tries city databases first, then country databases.
+
+- `GeoIP2-City.mmdb`, `GeoLite2-City.mmdb`, `dbip-city-lite.mmdb`
+- `GeoIP2-Country.mmdb`, `GeoLite2-Country.mmdb`, `dbip-country-lite.mmdb`
+
+For the free [DB-IP City Lite](https://db-ip.com/db/download/ip-to-city-lite)
+download, choose MMDB, decompress it and rename it to `dbip-city-lite.mmdb`.
+
 ## Development
 
-```
+Building requires `libmaxminddb` (`libmaxminddb-dev` on Debian and Ubuntu).
+
+```sh
 meson setup builddir
 meson compile -C builddir
 ```
@@ -75,6 +92,6 @@ meson compile gswatcher-update-po
 
 ## Acknowledgements
 
-This application uses IP to location data provided by MaxMind. Many thanks to MaxMind for providing the GeoIP database that enables location resolution functionality.
-
-For more information about MaxMind and their products, visit: https://www.maxmind.com/
+Server locations use [MaxMind's libmaxminddb](https://maxmind.github.io/libmaxminddb/).
+The bundled IP to City Lite database is provided by [DB-IP](https://db-ip.com/)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

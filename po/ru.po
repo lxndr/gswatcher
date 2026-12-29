@@ -17,11 +17,11 @@ msgstr ""
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)\n"
 "X-Generator: Gtranslator 49.0\n"
 
-#: src/core/geo-location-resolver/maxmind-location-resolver.vala:40
+#: src/core/geo-location-resolver/maxmind-location-resolver.vala:52
 msgid "failed to find GeoIP database"
 msgstr "ошибка поиска базы данных GeoIP"
 
-#: src/core/geo-location-resolver/maxmind-location-resolver.vala:48
+#: src/core/geo-location-resolver/maxmind-location-resolver.vala:51
 msgid "failed to load GeoIP database"
 msgstr "ошибка загрузки базы данных GeoIP"
 
@@ -147,10 +147,6 @@ msgstr "Получен неполный ответ от сервера."
 #, c-format
 msgid "Could not process the server response using the %s protocol."
 msgstr "Не удалось обработать ответ сервера по протоколу %s."
-
-#: src/ui/about.vala:73
-msgid "IP to location data provided by MaxMind"
-msgstr "Данные геолокации IP предоставлены MaxMind"
 
 #: src/ui/about.vala:87 src/ui/about.vala:100
 msgid "IP to location"

@@ -53,7 +53,7 @@ parts:
     build-packages:
       - imagemagick
       - liblua5.4-dev
-      - libgeoip-dev
+      - libmaxminddb-dev
     stage-packages:
       - iso-flags-png-320x240
   lua:
@@ -65,18 +65,17 @@ parts:
   geoip:
     plugin: nil
     override-pull: |
-      curl -sSLO https://sources.archlinux.org/other/packages/geoip-database/20260128/GeoIPCity.dat.gz
-      echo "880571cc5f5457d8cc6abe1f4c83001b0803cdb9e33d034ebbbb0f7a9ba50ff2 GeoIPCity.dat.gz" | sha256sum -c
+      sh "$CRAFT_PROJECT_DIR/build-aux/download-geoip.sh" .
     override-build: |
       mkdir -p "$CRAFT_PART_INSTALL/usr/share/GeoIP"
-      gzip -dc GeoIPCity.dat.gz > "$CRAFT_PART_INSTALL/usr/share/GeoIP/GeoIPCity.dat"
+      cp dbip-city-lite.mmdb "$CRAFT_PART_INSTALL/usr/share/GeoIP/"
     build-packages:
       - curl
     stage-packages:
-      - libgeoip1
+      - libmaxminddb0
     stage:
-      - usr/lib/*/libGeoIP.so.*
-      - usr/share/GeoIP/GeoIPCity.dat
+      - usr/lib/*/libmaxminddb.so.*
+      - usr/share/GeoIP/dbip-city-lite.mmdb
   nonfree:
     plugin: nil
     stage-packages:
