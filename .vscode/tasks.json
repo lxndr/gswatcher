@@ -2,14 +2,20 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"type": "meson",
-			"target": "src/gswatcher:executable",
-			"mode": "build",
-			"problemMatcher": [
-				"$meson-gcc"
-			],
-			"group": "build",
-			"label": "Meson: Build src/gswatcher:executable"
+			"label": "Configure gswatcher",
+			"type": "process",
+			"command": "meson",
+			"args": ["setup", "builddir"],
+			"problemMatcher": []
+		},
+		{
+			"label": "Build gswatcher",
+			"type": "process",
+			"dependsOn": "Configure gswatcher",
+			"command": "meson",
+			"args": ["compile", "-C", "builddir"],
+			"problemMatcher": "$meson-gcc",
+			"group": "build"
 		}
 	]
 }
