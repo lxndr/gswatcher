@@ -1,4 +1,7 @@
-convert = find_program('convert', version: '>=6.0.0')
+imagemagick = find_program('magick', 'convert', native: true, version: '>=6.0.0', required: false)
+if not imagemagick.found()
+  error('Building icons requires ImageMagick 6 or later (magick or convert on PATH).')
+endif
 
 app_exec = conf_data.get('app_exec')
 app_id = conf_data.get('app_id')
@@ -17,7 +20,7 @@ foreach size : app_icon_sizes
     input: app_icon_source,
     output: output_filename,
     command: [
-      convert,
+      imagemagick,
       '@INPUT@',
       '-resize', size_str,
       '-define', 'png:compression-level=9',
@@ -48,7 +51,7 @@ if host_machine.system() == 'windows'
     input: app_icon_source,
     output: ico_output,
     command: [
-      convert,
+      imagemagick,
       '@INPUT@',
       '-define', 'icon:auto-resize',
       '@OUTPUT@',

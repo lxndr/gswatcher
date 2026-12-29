@@ -30,7 +30,7 @@ foreach icon : icons
     input: icon,
     output: '@BASENAME@.@0@'.format(icon_ext),
     command: [
-      convert,
+      imagemagick,
       '@INPUT@',
       '-resize', '@0@x@0@'.format(icon_size),
       '-define', 'png:compression-level=9',

@@ -67,7 +67,9 @@ download, choose MMDB, decompress it and rename it to `dbip-city-lite.mmdb`.
 
 ## Development
 
-Building requires `libmaxminddb` (`libmaxminddb-dev` on Debian and Ubuntu).
+Building requires `libmaxminddb` and ImageMagick 6 or later. Meson uses
+`magick` or `convert` to generate icons. On Debian and Ubuntu, install
+`libmaxminddb-dev` and `imagemagick`.
 
 ```sh
 meson setup builddir
