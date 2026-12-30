@@ -19,10 +19,8 @@
 namespace Gsw {
 
 class PersistentServerList : ServerList {
-  public string config_file { get; private construct set; }
-  public string root_path { get; private construct set; default = "/io/github/lxndr/gswatcher/servers/"; }
-
-  private SettingsBackend settings_backend;
+  private CollectionSettingsBackend backend;
+  private Gee.Map<Server, SettingsBindings> bindings = new Gee.HashMap<Server, SettingsBindings> ();
 
   private const string[] SERVER_OPTIONS = {
     "console-port",
@@ -37,7 +35,9 @@ class PersistentServerList : ServerList {
     "server-name",
   };
 
-  public PersistentServerList (QuerierManager querier_manager, ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver) {
+  public PersistentServerList (QuerierManager querier_manager, ProtocolRegistry protocol_registry,
+      TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver,
+      CollectionSettingsBackend backend) {
     Object (
       querier_manager : querier_manager,
       protocol_registry : protocol_registry,
@@ -45,95 +45,50 @@ class PersistentServerList : ServerList {
       game_db : game_db,
       location_resolver : location_resolver
     );
+    this.backend = backend;
   }
 
-  construct {
-    config_file = Path.build_filename (Environment.get_user_config_dir (), "gswatcher", "servers.ini");
-    settings_backend = SettingsBackend.keyfile_settings_backend_new (config_file, root_path, null);
-  }
+  protected override void prepare_server (Server server, string? saved_id) throws Error {
+    // Older groups may spell the same endpoint differently (e.g. padded ports).
+    var id = saved_id ?? server.endpoint.address;
+    if (saved_id == null)
+      backend.create_entry (id);
 
-  protected override void prepare_server (Server server) {
-    var path = root_path + server.endpoint.address + "/";
-    var server_settings = new Settings.with_backend_and_path (@"$(Config.APPID).Server", settings_backend, path);
-    server_settings.bind ("protocol-id", server, "protocol-id", DEFAULT | GET_NO_CHANGES);
+    var entry = new SettingsBindings (backend, @"$(Config.APPID).Server", id);
+    entry.bind (server, "protocol-id", DEFAULT | GET_NO_CHANGES);
     foreach (var key in INFO_KEYS)
-      server_settings.bind (key, server.sinfo, key, DEFAULT | GET_NO_CHANGES);
+      entry.bind (server.sinfo, key, DEFAULT | GET_NO_CHANGES);
     foreach (var key in SERVER_OPTIONS)
-      server_settings.bind (key, server, key, DEFAULT);
+      entry.bind (server, key);
 
-    server_settings.bind_with_mapping (
-      "console-command-history",
+    entry.bind_with_mapping (
       server,
       "console-command-history",
       DEFAULT | GET_NO_CHANGES,
       (value, variant, user_data) => {
-        var list = new Gee.ArrayList<string>.wrap (variant.get_strv ());
+        var list = new Gee.ArrayList<string>.wrap (variant.dup_strv ());
         value.set_object (list);
         return true;
       },
       (value, expected_type, user_data) => {
         var list = (Gee.ArrayList<string>) value.get_object ();
         return new Variant.strv (list.to_array ());
-      },
-      null,
-      null
+      }
     );
+    bindings[server] = entry;
   }
 
   protected override void release_server (Server server) throws Error {
-    Settings.unbind (server, "protocol-id");
-    Settings.unbind (server, "console-command-history");
-    foreach (var key in INFO_KEYS)
-      Settings.unbind (server.sinfo, key);
-    foreach (var key in SERVER_OPTIONS)
-      Settings.unbind (server, key);
-
-    remove_name (server.endpoint.address);
+    var entry = bindings[server];
+    entry.unbind_all ();
+    backend.remove_entry (entry.id);
+    bindings.unset (server);
   }
 
   public void reload () {
-    try {
-      var names = get_names ();
-
-      foreach (var name in names) {
-        if (add (name) == null)
-          log (Config.LOG_DOMAIN, LEVEL_WARNING, "ignoring invalid server address '%s' in '%s'", name, config_file);
-      }
-    } catch (Error err) {
-      log (Config.LOG_DOMAIN, LEVEL_WARNING, "failed to load server list from '%s': %s", config_file, err.message);
-    }
-  }
-
-  private string[] get_names () throws Error {
-    // TODO: is there a better way to get addresses instead of directly read key file?
-    try {
-      var kf = new KeyFile ();
-      kf.load_from_file (config_file, KeyFileFlags.NONE);
-      return kf.get_groups ();
-    } catch (FileError err) {
-      if (err.code == FileError.NOENT) {
-        return {};
-      }
-
-      throw err;
-    }
-  }
-
-  private void remove_name (string address) throws Error {
-    // TODO: is there a better way to remove address besides directly editing ini file?
-    var kf = new KeyFile ();
-
-    try {
-      kf.load_from_file (config_file, KeyFileFlags.NONE);
-    } catch (FileError err) {
-      if (err.code == FileError.NOENT)
-        return;
-      throw err;
-    }
-
-    if (kf.has_group (address)) {
-      kf.remove_group (address);
-      kf.save_to_file (config_file);
+    foreach (var address in backend.list_entries ()) {
+      if (restore (address) == null)
+        log (Config.LOG_DOMAIN, LEVEL_WARNING, "ignoring invalid saved server address '%s'", address);
     }
   }
 }

@@ -67,16 +67,16 @@ async ShowRemoveDialogResponse show_remove_dialog (Gtk.Window parent, string hea
     dlg.present ();
 
     try {
-      return (yield promise.future.wait_async () == "remove")
+      return (yield promise.future.wait_async ()) == "remove"
         ? ShowRemoveDialogResponse.REMOVE
         : ShowRemoveDialogResponse.CANCEL;
     } catch (Gee.FutureError err) {
-      return ShowRemoveDialogResponse.REMOVE;
+      return ShowRemoveDialogResponse.CANCEL;
     }
   #endif
 #else
   var promise = new Gee.Promise<ShowRemoveDialogResponse> ();
-  var dlg = new Gtk.MessageDialog (parent, MODAL, QUESTION, YES_NO, body);
+  var dlg = new Gtk.MessageDialog (parent, MODAL, QUESTION, YES_NO, "%s", body);
 
   dlg.response.connect ((res) => {
     dlg.destroy ();
@@ -109,7 +109,7 @@ void show_error_dialog (Gtk.Window? parent, string body) {
   dlg.close_response = "ok";
   dlg.present ();
 #else
-  var dlg = new Gtk.MessageDialog (parent, MODAL, ERROR, OK, body);
+  var dlg = new Gtk.MessageDialog (parent, MODAL, ERROR, OK, "%s", body);
   dlg.response.connect ((res) => {
     dlg.destroy ();
   });

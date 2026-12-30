@@ -16,15 +16,38 @@ test_core_sources = files(
 
 subdir('protocols')
 
+settings_env = {
+  'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data' / 'gschemas',
+}
+
+test('settings-backend', executable(
+  'test-settings-backend',
+  core_sources,
+  settings_sources,
+  'test-settings-backend.vala',
+  dependencies : dependencies,
+), depends: compiled_schemas, env: settings_env)
+
+test('persistent-buddy-list', executable(
+  'test-persistent-buddy-list',
+  core_sources,
+  settings_sources,
+  binding_sources,
+  buddy_list_sources,
+  'test-persistent-buddy-list.vala',
+  dependencies : dependencies,
+), depends: compiled_schemas, env: settings_env)
+
 test('server-lifecycle', executable(
   'test-server-lifecycle',
   core_sources,
-  meson.project_source_root() / 'src' / 'persistent-server-list.vala',
+  settings_sources,
+  binding_sources,
+  server_list_sources,
   meson.project_source_root() / 'src' / 'server-watcher.vala',
   'test-server-lifecycle.vala',
   dependencies : dependencies,
-), depends: compiled_schemas, env: {
-  'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data' / 'gschemas',
+), depends: compiled_schemas, env: settings_env + {
   'GSW_PROTOCOLS_DIR': meson.project_source_root() / 'data' / 'protocols',
 })
 

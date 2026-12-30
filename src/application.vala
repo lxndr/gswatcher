@@ -30,7 +30,8 @@ class Application : Adw.Application {
   private BuddyList buddy_list;
   private BuddyWatcher buddy_watcher;
   private Settings preferences;
-  private Gtk.Window main_window;
+  private Gee.Map<SettingsFile, CollectionSettingsBackend> settings_backends = new Gee.HashMap<SettingsFile, CollectionSettingsBackend> ();
+  private Ui.MainWindow main_window;
   private bool shutting_down;
 
   construct {
@@ -57,8 +58,9 @@ class Application : Adw.Application {
 
   public override void activate () {
     if (main_window == null) {
-      main_window = new Ui.MainWindow (this, server_list, buddy_list);
+      main_window = new Ui.MainWindow (this, server_list, buddy_list, preferences);
       add_window (main_window);
+      update_settings_errors ();
 
       main_window.close_request.connect (() => {
         if (preferences != null && preferences.get_boolean ("work-in-background")) {
@@ -102,7 +104,8 @@ class Application : Adw.Application {
     location_resolver = new MaxMindLocationResolver ();
 
     // servers
-    server_list = new PersistentServerList (querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
+    server_list = new PersistentServerList (querier_manager, protocol_registry, transport_registry,
+      game_db, location_resolver, open_settings (SettingsFile.SERVERS));
     server_watcher = new ServerWatcher (server_list);
     server_watcher.online.connect (on_server_online);
     server_watcher.offline.connect (on_server_offline);
@@ -129,14 +132,12 @@ class Application : Adw.Application {
     });
 
     // buddies
-    buddy_list = new PersistentBuddyList ();
+    buddy_list = new PersistentBuddyList (open_settings (SettingsFile.BUDDIES));
     buddy_watcher = new BuddyWatcher (server_list, buddy_list);
     buddy_watcher.online.connect (on_buddy_online);
 
     // settings
-    var settings_file = Path.build_filename (Environment.get_user_config_dir (), "gswatcher", "preferences.ini");
-    var settings_backend = SettingsBackend.keyfile_settings_backend_new (settings_file, "/io/github/lxndr/gswatcher/", null);
-    preferences = new Settings.with_backend (@"$(Config.APPID).Preferences", settings_backend);
+    preferences = new Settings.with_backend (@"$(Config.APPID).Preferences", open_settings (SettingsFile.PREFERENCES));
     preferences.bind ("local-udp-port", udp_transport_manager, "local-port", DEFAULT);
     preferences.bind ("query-interval", querier_manager, "update-interval", DEFAULT);
 
@@ -147,6 +148,46 @@ class Application : Adw.Application {
     };
 
     add_action_entries (action_entries, this);
+  }
+
+  private CollectionSettingsBackend open_settings (SettingsFile file) {
+    if (settings_backends.has_key (file))
+      return settings_backends[file];
+
+    var directory = Path.build_filename (Environment.get_user_config_dir (), "gswatcher");
+    var backend = file.open_backend (directory);
+    settings_backends[file] = backend;
+    backend.notify["write-error"].connect (update_settings_errors);
+    return backend;
+  }
+
+  private void update_settings_errors () {
+    if (main_window == null || shutting_down)
+      return;
+
+    string[] messages = {};
+    bool load_failed = false;
+    bool save_failed = false;
+    foreach (var entry in settings_backends.entries) {
+      var backend = entry.value;
+      if (backend.load_error != null) {
+        load_failed = true;
+        messages += _("Could not load %s. Fix the file and restart the application. %s").printf (entry.key.filename (), backend.load_error.message);
+      } else if (backend.write_error != null) {
+        save_failed = true;
+        messages += _("Could not save changes to %s. %s").printf (entry.key.filename (), backend.write_error.message);
+      }
+    }
+
+    string title = "";
+    if (load_failed && save_failed)
+      title = _("Some settings could not be loaded or saved");
+    else if (load_failed)
+      title = _("Some settings could not be loaded");
+    else if (save_failed)
+      title = _("Some settings could not be saved");
+
+    main_window.show_settings_errors (title, string.joinv ("\n", messages));
   }
 
   public override void shutdown () {

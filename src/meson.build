@@ -91,16 +91,18 @@ ui_sources = files(
   'ui/utils.vala',
 )
 
-sources = core_sources
+settings_sources = files('settings-backend.vala', 'settings-file.vala')
+binding_sources = files('settings-bindings.vala')
+server_list_sources = files('persistent-server-list.vala')
+buddy_list_sources = files('persistent-buddy-list.vala', 'utils.vala')
+
+sources = core_sources + settings_sources + binding_sources + server_list_sources + buddy_list_sources
 sources += ui_sources
 
 sources += files(
   'application.vala',
   'buddy-watcher.vala',
-  'persistent-buddy-list.vala',
-  'persistent-server-list.vala',
   'server-watcher.vala',
-  'utils.vala',
 )
 
 sources += gnome.compile_resources(

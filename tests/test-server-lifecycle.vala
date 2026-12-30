@@ -89,14 +89,31 @@ private PersistentServerList make_list (out Gee.ArrayList<FakeTransport> transpo
   db.add_game (game);
   db.finish_loading ();
   var manager = new QuerierManager (protocols, registry, db);
-  return new PersistentServerList (manager, protocols, registry, db, new NullLocationResolver ());
+  var backend = SettingsFile.SERVERS.open_backend (Path.get_dirname (settings_path ()));
+  assert_cmpstr (backend.root_path, EQ, "/io/github/lxndr/gswatcher/servers/");
+  return new PersistentServerList (manager, protocols, registry, db, new NullLocationResolver (), backend);
+}
+
+private string settings_path () {
+  return Path.build_filename (Environment.get_user_config_dir (), "gswatcher", "servers.ini");
+}
+
+private string read_settings () {
+  string contents;
+  try {
+    FileUtils.get_contents (settings_path (), out contents);
+    return contents;
+  } catch (FileError err) {
+    assert_no_error (err);
+    assert_not_reached ();
+  }
 }
 
 private void write_settings (string contents) {
   var dir = Path.build_filename (Environment.get_user_config_dir (), "gswatcher");
   assert_cmpint (DirUtils.create_with_parents (dir, 0700), EQ, 0);
   try {
-    FileUtils.set_contents (Path.build_filename (dir, "servers.ini"), contents);
+    FileUtils.set_contents (settings_path (), contents);
   } catch (FileError err) {
     assert_no_error (err);
   }
@@ -228,7 +245,7 @@ public static int main (string[] args) {
     assert_true (server.is_console_supported);
     assert_cmpstr (server.protocol_id, EQ, "source");
     assert_cmpuint (probe.sends, EQ, 2);
-    assert_true (FileUtils.test (list.config_file, FileTest.EXISTS));
+    assert_true (FileUtils.test (settings_path (), FileTest.EXISTS));
 
     watcher.online.connect (() => assert_not_reached ());
     watcher.offline.connect (() => assert_not_reached ());
@@ -355,6 +372,82 @@ public static int main (string[] args) {
     list.remove (server);
   });
 
+  Test.add_func ("/persistence/server_without_reply", () => {
+    Gee.ArrayList<FakeTransport> transports;
+    var list = make_list (out transports);
+    list.start_monitoring ();
+    var server = list.add ("test.example:02715:2715");
+    assert_true (server == list.add ("TEST.EXAMPLE:2715"));
+    drain_context ();
+    assert_cmpint (transports.size, EQ, 1);
+    assert_false (server.online);
+    list.stop_monitoring ();
+
+    var restored = make_list (out transports);
+    restored.reload ();
+    assert_cmpuint (restored.get_n_items (), EQ, 1);
+    assert_cmpstr (restored[0].endpoint.address, EQ, "test.example:2715");
+  });
+
+  Test.add_func ("/persistence/remove_then_edit_server", () => {
+    Gee.ArrayList<FakeTransport> transports;
+    var list = make_list (out transports);
+    var a = list.add (ADDRESS);
+    var b = list.add ("other.example:1234");
+    a.favorite = true;
+    list.remove (a);
+    b.favorite = true;
+    b.sinfo.server_name = "Other";
+    b.console_command_history.add ("status");
+    b.notify_property ("console-command-history");
+    a.sinfo.game_id = "css";
+    assert_false (read_settings ().contains (ADDRESS));
+
+    var restored = make_list (out transports);
+    restored.reload ();
+    assert_cmpuint (restored.get_n_items (), EQ, 1);
+    assert_cmpstr (restored[0].endpoint.address, EQ, "other.example:1234");
+    assert_true (restored[0].favorite);
+    assert_cmpstr (restored[0].sinfo.server_name, EQ, "Other");
+    assert_cmpstr (restored[0].console_command_history[0], EQ, "status");
+  });
+
+  Test.add_func ("/persistence/legacy_server_id", () => {
+    string original = "[Test.example:02715:2715]\nfavorite=true\n";
+    write_settings (original);
+    Gee.ArrayList<FakeTransport> transports;
+    var list = make_list (out transports);
+    list.reload ();
+    list.reload ();
+    assert_cmpstr (read_settings (), EQ, original);
+    var server = list.add ("test.example:2715");
+    assert_true (server == list[0]);
+    assert_true (server.favorite);
+    server.favorite = false;
+    assert_true (read_settings ().contains ("[Test.example:02715:2715]"));
+    list.remove (server);
+    var restored = make_list (out transports);
+    restored.reload ();
+    assert_cmpuint (restored.get_n_items (), EQ, 0);
+  });
+
+  Test.add_func ("/persistence/failed_server_add", () => {
+    Gee.ArrayList<FakeTransport> transports;
+    var list = make_list (out transports);
+    list.start_monitoring ();
+    uint failures = 0;
+    list.addition_failed.connect ((address, err) => {
+      assert_true (err is IOError.WRONG_ETAG);
+      failures++;
+    });
+    write_settings ("[external.example:2345]\n");
+    assert_null (list.add (ADDRESS));
+    assert_cmpuint (failures, EQ, 1);
+    assert_cmpuint (list.get_n_items (), EQ, 0);
+    assert_true (transports.is_empty);
+    assert_cmpstr (read_settings (), EQ, "[external.example:2345]\n");
+  });
+
   Test.add_func ("/lifecycle/retry_failed_removal", () => {
     Gee.ArrayList<FakeTransport> transports;
     var list = make_list (out transports);
@@ -363,18 +456,19 @@ public static int main (string[] args) {
     drain_context ();
     uint failures = 0;
     list.removal_failed.connect (() => failures++);
-    // A malformed file fails even when the tests run as an administrator.
+    var original = read_settings ();
     write_settings ("[unterminated\n");
     list.remove (server);
     assert_cmpuint (failures, EQ, 1);
-    assert_true (server.error is KeyFileError);
+    assert_true (server.error is IOError.WRONG_ETAG);
+    assert_cmpstr (read_settings (), EQ, "[unterminated\n");
     assert_true (transports[0].cancelled);
     assert_cmpuint (list.get_n_items (), EQ, 1);
     list.stop_monitoring ();
     list.start_monitoring ();
     drain_context ();
     assert_cmpint (transports.size, EQ, 1);
-    write_settings ("[test.example:27015]\nfavorite=true\n");
+    write_settings (original);
     list.remove (server);
     assert_cmpuint (failures, EQ, 1);
     assert_cmpuint (list.get_n_items (), EQ, 0);

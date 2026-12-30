@@ -47,6 +47,8 @@ public class ServerList : Object, ListModel {
    */
   public signal void added (Server server);
 
+  public signal void addition_failed (string address, Error error);
+
   /**
    * A signal emitted when a server is removed from the list.
    */
@@ -55,8 +57,8 @@ public class ServerList : Object, ListModel {
   /** The row stays stopped. Calling remove() again retries the deletion. */
   public signal void removal_failed (Server server, Error error);
 
-  /** Restore settings before publishing a new server to observers. */
-  protected virtual void prepare_server (Server server) {}
+  /** A non-null saved ID identifies an existing entry being restored. */
+  protected virtual void prepare_server (Server server, string? saved_id) throws Error {}
 
   /** Detach settings and delete the saved entry after all activity has stopped. */
   protected virtual void release_server (Server server) throws Error {}
@@ -121,19 +123,38 @@ public class ServerList : Object, ListModel {
    * The `added` and `items_changed` signals will be emitted if a new server is added to the list.
    *
    * @param address The address of the server to add.
-   * @return The added or existing server, or null for an invalid address.
+   * @return The added or existing server, or null if validation or persistence failed.
    */
   public Server? add (string address) {
+    return insert (address, false);
+  }
+
+  protected Server? restore (string address) {
+    return insert (address, true);
+  }
+
+  private Server? insert (string address, bool restoring) {
     var endpoint = new ServerEndpoint (address);
-    if (!endpoint.valid)
+    if (!endpoint.valid) {
+      if (!restoring) {
+        var message = _("Enter a server as host:port or host:port:query-port. Ports must be between 1 and 65535.");
+        addition_failed (address, new IOError.INVALID_ARGUMENT ("%s", message));
+      }
       return null;
+    }
 
     var existing_server = find_by_endpoint (endpoint);
     if (existing_server != null)
       return existing_server;
 
     var server = new Server (endpoint, querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
-    prepare_server (server);
+    try {
+      prepare_server (server, restoring ? address : null);
+    } catch (Error err) {
+      addition_failed (address, err);
+      return null;
+    }
+
     _list.add (server);
     items_changed (_list.size - 1, 0, 1);
     if (contains (server))

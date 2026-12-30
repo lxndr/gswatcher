@@ -53,10 +53,7 @@ namespace Gsw.Ui {
       set_css_name ("preferences");
     }
 
-    construct {
-      var settings_file = Path.build_filename (Environment.get_user_config_dir (), "gswatcher", "preferences.ini");
-      var settings_backend = SettingsBackend.keyfile_settings_backend_new (settings_file, "/io/github/lxndr/gswatcher/", null);
-      var settings = new GLib.Settings.with_backend (@"$(Config.APPID).Preferences", settings_backend);
+    public void bind_settings (GLib.Settings settings) {
       var schema = settings.settings_schema;
 
       // query interval

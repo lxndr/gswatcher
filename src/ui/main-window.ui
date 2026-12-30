@@ -183,6 +183,10 @@
         </child>
 
         <child>
+          <object class="AdwBin" id="settings_errors" />
+        </child>
+
+        <child>
           <object class="AdwViewStack" id="stack">
             <property name="vexpand">true</property>
             <signal name="notify::visible-child-name" handler="on_stack_changed" />
@@ -323,7 +327,7 @@
                 <property name="use-underline">True</property>
                 <property name="icon-name">preferences-system-symbolic</property>
                 <property name="child">
-                  <object class="GswUiPreferences" />
+                  <object class="GswUiPreferences" id="preferences_ctl" />
                 </property>
               </object>
             </child>

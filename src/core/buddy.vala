@@ -19,7 +19,7 @@
 namespace Gsw {
 
 public class Buddy : Object {
-  public string name { get; set; }
+  public string name { get; construct; }
   public DateTime? lastseen { get; set; }
   public string? lastaddr { get; set; }
   public bool notifications { get; set; default = true; }

@@ -47,14 +47,48 @@ class MainWindow : Adw.ApplicationWindow {
 
   [GtkChild]
   private unowned Ui.ServerList server_list_ctl;
+  [GtkChild]
+  private unowned Ui.Preferences preferences_ctl;
+  [GtkChild]
+  private unowned Adw.Bin settings_errors;
+
+#if GSW_ADWAITA_1_3_SUPPORTED
+  private Adw.Banner settings_banner;
+  private string settings_error_details = "";
+#else
+  private Label settings_error_label;
+#endif
 
   construct {
     // https://gitlab.gnome.org/GNOME/gtk/-/issues/5500
     main_paned.shrink_start_child = false;
     main_paned.shrink_end_child = false;
 
+#if GSW_ADWAITA_1_3_SUPPORTED
+    settings_banner = new Adw.Banner ("") {
+      button_label = _("Details"),
+    };
+    settings_banner.button_clicked.connect (on_settings_details_clicked);
+    settings_errors.child = settings_banner;
+#else
+    settings_error_label = new Label (null) {
+      visible = false,
+      wrap = true,
+      selectable = true,
+      margin_top = 6,
+      margin_bottom = 6,
+      margin_start = 12,
+      margin_end = 12,
+    };
+    settings_error_label.add_css_class ("error");
+    settings_errors.child = settings_error_label;
+#endif
+
     server_list_ctl.server_list = server_list;
-    server_list.removal_failed.connect (on_removal_failed);
+    server_list.addition_failed.connect (on_server_addition_failed);
+    server_list.removal_failed.connect (on_server_removal_failed);
+    buddy_list.addition_failed.connect (on_buddy_addition_failed);
+    buddy_list.removal_failed.connect (on_buddy_removal_failed);
   }
 
   class construct {
@@ -68,13 +102,33 @@ class MainWindow : Adw.ApplicationWindow {
     typeof (Ui.Preferences).ensure ();
   }
 
-  public MainWindow (Gtk.Application application, Gsw.ServerList server_list, Gsw.BuddyList buddy_list) {
+  public MainWindow (Gtk.Application application, Gsw.ServerList server_list, Gsw.BuddyList buddy_list, GLib.Settings preferences) {
     Object (
       application : application,
       server_list : server_list,
       buddy_list : buddy_list
     );
+    preferences_ctl.bind_settings (preferences);
   }
+
+  public void show_settings_errors (string title, string details) {
+#if GSW_ADWAITA_1_3_SUPPORTED
+    settings_error_details = details;
+    if (details != "")
+      settings_banner.title = title;
+    settings_banner.revealed = details != "";
+#else
+    settings_error_label.label = details;
+    settings_error_label.visible = details != "";
+#endif
+  }
+
+#if GSW_ADWAITA_1_3_SUPPORTED
+  private void on_settings_details_clicked () {
+    if (settings_error_details != "")
+      show_error_dialog (this, settings_error_details);
+  }
+#endif
 
   [GtkCallback]
   private void on_stack_changed () {
@@ -98,13 +152,27 @@ class MainWindow : Adw.ApplicationWindow {
       return;
     }
 
-    if (server_list.add (address) == null)
-      show_error_dialog (this, _("Enter a server as host:port or host:port:query-port. Ports must be between 1 and 65535."));
+    server_list.add (address);
   }
 
-  private void on_removal_failed (Server server, Error err) {
-    var msg = _("Monitoring stopped, but the removal of “%s” could not be saved. Choose Remove again to retry.\n\n%s");
+  private void on_server_addition_failed (string address, Error err) {
+    add_server_address_entry.text = address;
+    show_error_dialog (this, _("Could not add server “%s”.\n\n%s").printf (address, err.message));
+  }
+
+  private void on_server_removal_failed (Server server, Error err) {
+    var msg = _("Monitoring stopped. The removal of “%s” could not be saved. The server may return after a restart. Choose Remove again to retry.\n\n%s");
     show_error_dialog (this, msg.printf (server.endpoint.address, err.message));
+  }
+
+  private void on_buddy_addition_failed (string name, Error err) {
+    add_buddy_name_entry.text = name;
+    show_error_dialog (this, _("Could not add buddy “%s”.\n\n%s").printf (name, err.message));
+  }
+
+  private void on_buddy_removal_failed (Buddy buddy, Error err) {
+    var msg = _("Could not remove buddy “%s”. Choose Remove again to retry.\n\n%s");
+    show_error_dialog (this, msg.printf (buddy.name, err.message));
   }
 
   [GtkCallback]
