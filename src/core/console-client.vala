@@ -33,6 +33,8 @@ public class ConsoleClient : Object {
   public NetTransport transport { get; construct; }
 
   private uint timeout_id;
+  private bool closed;
+  internal bool awaiting_reply { get; private set; }
 
   public signal void connected ();
   public signal void disconnected ();
@@ -44,11 +46,12 @@ public class ConsoleClient : Object {
     protocol.data_send.connect (send_data);
     protocol.response.connect (on_response);
 
-    transport.connected.connect (() => connected ());
-    transport.authenticated.connect (() => authenticated ());
-    transport.disconnected.connect (() => disconnected ());
+    transport.connected.connect (on_connected);
+    transport.authenticated.connect (on_authenticated);
+    transport.disconnected.connect (on_disconnected);
+    transport.data_sent.connect (on_data_sent);
     transport.data_received.connect (on_data_received);
-    transport.error.connect (on_transport_error);
+    transport.error.connect (on_error);
   }
 
   public ConsoleClient (string host, uint16 port, string password, ConsoleProtocol protocol, NetTransport transport) {
@@ -62,23 +65,47 @@ public class ConsoleClient : Object {
   }
 
   ~ConsoleClient () {
+    close ();
+  }
+
+  public void close () {
+    if (closed)
+      return;
+
+    closed = true;
     stop_timeout_timer ();
+    protocol.data_send.disconnect (send_data);
+    protocol.response.disconnect (on_response);
+    transport.connected.disconnect (on_connected);
+    transport.authenticated.disconnect (on_authenticated);
+    transport.disconnected.disconnect (on_disconnected);
+    transport.data_sent.disconnect (on_data_sent);
+    transport.data_received.disconnect (on_data_received);
+    transport.error.disconnect (on_error);
+    protocol.cancel ();
+    transport.cancel ();
   }
 
   public void exec_command (string command) {
+    if (closed)
+      return;
+
     try {
       var options = new Gee.HashMap<string, string> ();
       options.set ("password", password);
-      protocol.send_command (command, options);
       start_timeout_timer ();
+      protocol.send_command (command, options);
     } catch (Error err) {
-      on_error (new ConsoleError.PROCESSING ("failed to send command '%s': %s", command, err.message));
+      on_error (new ConsoleError.PROCESSING ("failed to send command: %s", err.message));
     }
   }
 
   private void send_data (uint8[] data) {
     transport.send (data);
-    log (Config.LOG_DOMAIN, LEVEL_DEBUG, "sent data to %s:%u: length = %ld", transport.host, transport.port, data.length);
+  }
+
+  private void on_data_sent () {
+    awaiting_reply = true;
   }
 
   private void on_data_received (uint8[] data) {
@@ -92,17 +119,33 @@ public class ConsoleClient : Object {
     }
   }
 
-  private void on_transport_error (Error err) {
-    on_error (err);
+  private void on_connected () {
+    connected ();
+  }
+
+  private void on_authenticated () {
+    authenticated ();
+  }
+
+  private void on_disconnected () {
+    close ();
+    disconnected ();
   }
 
   private void on_response (string response) {
+    awaiting_reply = false;
     stop_timeout_timer ();
     response_received (response);
   }
 
   private void on_error (Error err) {
-    stop_timeout_timer ();
+    if (closed)
+      return;
+
+    if (err is ConsoleError.AUTH_FAILED)
+      awaiting_reply = false;
+
+    close ();
     error_occurred (err);
   }
 
@@ -110,8 +153,8 @@ public class ConsoleClient : Object {
     stop_timeout_timer ();
 
     timeout_id = Timeout.add (TIMEOUT_MS, () => {
-      on_error (new ConsoleError.TIMEOUT ("failed to query %s:%d: %s", transport.host, transport.port, "failed to receive a response in reasonable amount of time"));
       timeout_id = 0;
+      on_error (new ConsoleError.TIMEOUT ("failed to query %s:%d: %s", transport.host, transport.port, "failed to receive a response in reasonable amount of time"));
       return Source.REMOVE;
     });
   }

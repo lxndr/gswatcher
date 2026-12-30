@@ -19,7 +19,8 @@
 namespace Gsw {
 
 /**
- * An observable list of monitored game servers.
+ * An observable list of game servers. The application starts monitoring once
+ * protocols and game definitions are ready and saved settings are restored.
  */
 public class ServerList : Object, ListModel {
   public QuerierManager querier_manager { get; construct; }
@@ -29,6 +30,7 @@ public class ServerList : Object, ListModel {
   public GeoLocationResolver location_resolver { get; construct; }
 
   private Gee.List<Server> _list = new Gee.ArrayList<Server> ();
+  private bool monitoring;
 
   public ServerList (QuerierManager querier_manager, ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver) {
     Object (
@@ -50,6 +52,45 @@ public class ServerList : Object, ListModel {
    */
   public signal void removed (Server server);
 
+  /** The row stays stopped. Calling remove() again retries the deletion. */
+  public signal void removal_failed (Server server, Error error);
+
+  /** Restore settings before publishing a new server to observers. */
+  protected virtual void prepare_server (Server server) {}
+
+  /** Detach settings and delete the saved entry after all activity has stopped. */
+  protected virtual void release_server (Server server) throws Error {}
+
+  /** Activate current servers and automatically start subsequent additions. */
+  public void start_monitoring () {
+    if (monitoring)
+      return;
+
+    monitoring = true;
+    foreach (var server in _list.to_array ()) {
+      if (!monitoring)
+        break;
+      server.activate ();
+    }
+  }
+
+  /** Stop network activity without removing rows or changing saved membership. */
+  public void stop_monitoring () {
+    if (!monitoring)
+      return;
+
+    monitoring = false;
+    foreach (var server in _list.to_array ()) {
+      if (monitoring)
+        break;
+      server.deactivate ();
+    }
+  }
+
+  ~ServerList () {
+    stop_monitoring ();
+  }
+
   /**
    * Gets the server at the specified index.
    *
@@ -69,6 +110,10 @@ public class ServerList : Object, ListModel {
     return _list.iterator ();
   }
 
+  public bool contains (Server server) {
+    return _list.contains (server);
+  }
+
   /**
    * Adds a server with the specified address to the list.
    *
@@ -76,19 +121,25 @@ public class ServerList : Object, ListModel {
    * The `added` and `items_changed` signals will be emitted if a new server is added to the list.
    *
    * @param address The address of the server to add.
-   * @return The added server.
+   * @return The added or existing server, or null for an invalid address.
    */
-  public virtual Server add (string address) {
-    var existing_server = find_by_address (address);
+  public Server? add (string address) {
+    var endpoint = new ServerEndpoint (address);
+    if (!endpoint.valid)
+      return null;
 
-    if (existing_server != null) {
+    var existing_server = find_by_endpoint (endpoint);
+    if (existing_server != null)
       return existing_server;
-    }
 
-    var server = new Server (new ServerEndpoint (address), querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
+    var server = new Server (endpoint, querier_manager, protocol_registry, transport_registry, game_db, location_resolver);
+    prepare_server (server);
     _list.add (server);
     items_changed (_list.size - 1, 0, 1);
-    added (server);
+    if (contains (server))
+      added (server);
+    if (monitoring)
+      server.activate ();
     return server;
   }
 
@@ -99,7 +150,24 @@ public class ServerList : Object, ListModel {
    *
    * @param server The server to remove.
    */
-  public virtual void remove (Server server) {
+  public void remove (Server server) {
+    if (!contains (server))
+      return;
+
+    // Closing a console can run observers that remove or replace this row.
+    server.retire ();
+    if (!contains (server))
+      return;
+
+    try {
+      release_server (server);
+    } catch (Error err) {
+      // Keep the stopped row so the user can retry the same removal.
+      server.error = err;
+      removal_failed (server, err);
+      return;
+    }
+
     var idx = _list.index_of (server);
 
     if (idx > -1) {
@@ -116,7 +184,12 @@ public class ServerList : Object, ListModel {
    * @return The server with the specified address, or `null` if no such server exists.
    */
   public Server? find_by_address (string address) {
-    return _list.first_match (server => server.endpoint.address == address);
+    var endpoint = new ServerEndpoint (address);
+    return endpoint.valid ? find_by_endpoint (endpoint) : null;
+  }
+
+  private Server? find_by_endpoint (ServerEndpoint endpoint) {
+    return _list.first_match (server => server.endpoint.matches (endpoint));
   }
 
   /**

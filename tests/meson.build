@@ -16,6 +16,18 @@ test_core_sources = files(
 
 subdir('protocols')
 
+test('server-lifecycle', executable(
+  'test-server-lifecycle',
+  core_sources,
+  meson.project_source_root() / 'src' / 'persistent-server-list.vala',
+  meson.project_source_root() / 'src' / 'server-watcher.vala',
+  'test-server-lifecycle.vala',
+  dependencies : dependencies,
+), depends: compiled_schemas, env: {
+  'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data' / 'gschemas',
+  'GSW_PROTOCOLS_DIR': meson.project_source_root() / 'data' / 'protocols',
+})
+
 test('server-watcher', executable(
   'test-server-watcher',
   core_sources,

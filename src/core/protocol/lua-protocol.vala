@@ -26,7 +26,7 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
   public ProtocolInfo info { get; protected set; }
   public string script_path { get; construct; }
 
-  protected LuaEx vm = new LuaEx ();
+  protected LuaEx? vm = new LuaEx ();
 
   // gsw.send() sets this immediately because the data_send signal is deferred.
   // QueryLuaProtocol resets it before each query() to detect scripts that queue no packet.
@@ -41,8 +41,20 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
   protected abstract void process_response (uint8[] data) throws Error;
 
   ~LuaProtocol () {
+    cancel ();
+  }
+
+  public void cancel () {
     foreach (var source in callback_sources)
       source.destroy ();
+    callback_sources.clear ();
+    // The VM also owns protocol-specific state such as queued commands.
+    vm = null;
+  }
+
+  protected void check_active () throws IOError {
+    if (vm == null)
+      throw new IOError.CANCELLED ("Protocol session closed");
   }
 
   public static unowned LuaProtocol get_this_pointer (LuaEx vm) {
@@ -74,6 +86,7 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
   }
 
   public bool init (Cancellable? cancellable = null) throws Error {
+    check_active ();
     configure_sandbox ();
     register_globals ();
     vm.load_script (script_path);
@@ -271,10 +284,10 @@ public abstract class LuaProtocol : Object, Initable, Protocol {
   protected void enqueue_callback (owned Callback cb) {
     var source = new IdleSource ();
 
-    source.set_callback(() => {
-      cb ();
-      source.destroy ();
+    source.set_callback (() => {
+      // The callback itself can cancel the rest of this session.
       callback_sources.remove (source);
+      cb ();
       return Source.REMOVE;
     });
 

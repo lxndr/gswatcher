@@ -46,6 +46,7 @@ public class ConsoleLuaProtocol : LuaProtocol, ConsoleProtocol {
   }
 
   public void send_command (string command, Gee.Map<string, string> options) throws Error {
+    check_active ();
     new GlobalRoutine (vm, "send_command")
       .push_string (command)
       .push_object (options)
@@ -53,6 +54,7 @@ public class ConsoleLuaProtocol : LuaProtocol, ConsoleProtocol {
   }
 
   public override void process_response (uint8[] data) throws Error {
+    check_active ();
     try {
       new GlobalRoutine (vm, "process")
         .push_buffer (data)

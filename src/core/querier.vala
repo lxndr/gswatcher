@@ -43,6 +43,12 @@ public class Querier : Object {
 
   internal bool pending { get; private set; }
 
+  private enum State {
+    READY,
+    RUNNING,
+    STOPPED,
+  }
+
   private enum Response {
     NONE,
     INVALID,
@@ -51,6 +57,7 @@ public class Querier : Object {
   }
 
   private Response response;
+  private State state;
   private int64 query_time;
   private int64 first_reply_ms;
   private uint timeout_id;
@@ -63,19 +70,6 @@ public class Querier : Object {
   public signal void plist_fields_update (Gee.List<PlayerField> plist_fields);
   public signal void plist_update (Gee.ArrayList<Player> plist);
 
-  construct {
-    protocol.data_send.connect (send_data);
-    protocol.sinfo_update.connect (on_sinfo_updated);
-    protocol.plist_update.connect (on_plist_updated);
-
-    transport.resolved.connect (on_address_resolved);
-    transport.data_sent.connect (on_data_sent);
-    transport.data_received.connect (on_data_received);
-    transport.error.connect (on_transport_error);
-
-    query ();
-  }
-
   public Querier (ServerEndpoint endpoint, QueryProtocol protocol, NetTransport transport, GameDb game_db) {
     Object (
       endpoint : endpoint,
@@ -86,29 +80,67 @@ public class Querier : Object {
   }
 
   ~Querier () {
-    stop_timeout_timer ();
+    stop ();
+  }
 
-    protocol.data_send.disconnect (send_data);
-    protocol.sinfo_update.disconnect (on_sinfo_updated);
-    protocol.plist_update.disconnect (on_plist_updated);
-    transport.resolved.disconnect (on_address_resolved);
-    transport.data_sent.disconnect (on_data_sent);
-    transport.data_received.disconnect (on_data_received);
-    transport.error.disconnect (on_transport_error);
+  public void start () {
+    if (state != State.READY)
+      return;
+
+    state = State.RUNNING;
+    protocol.data_send.connect (send_data);
+    protocol.sinfo_update.connect (on_sinfo_updated);
+    protocol.plist_update.connect (on_plist_updated);
+
+    transport.resolved.connect (on_address_resolved);
+    transport.data_sent.connect (on_data_sent);
+    transport.data_received.connect (on_data_received);
+    transport.error.connect (on_transport_error);
+
+    // Disconnect a waiting probe immediately when detection or monitoring stops.
+    if (game_db.loaded)
+      query ();
+    else
+      game_db.notify["loaded"].connect (on_game_db_loaded);
+  }
+
+  private void on_game_db_loaded () {
+    game_db.notify["loaded"].disconnect (on_game_db_loaded);
+    query ();
+  }
+
+  // A stopped session is never reused, even if a caller retains the querier.
+  public void stop () {
+    if (state == State.STOPPED)
+      return;
+
+    if (state == State.RUNNING) {
+      game_db.notify["loaded"].disconnect (on_game_db_loaded);
+      protocol.data_send.disconnect (send_data);
+      protocol.sinfo_update.disconnect (on_sinfo_updated);
+      protocol.plist_update.disconnect (on_plist_updated);
+      transport.resolved.disconnect (on_address_resolved);
+      transport.data_sent.disconnect (on_data_sent);
+      transport.data_received.disconnect (on_data_received);
+      transport.error.disconnect (on_transport_error);
+    }
+
+    state = State.STOPPED;
+    stop_timeout_timer ();
+    protocol.cancel ();
+    transport.cancel ();
+    pending = false;
   }
 
   public void query () {
-    if (pending)
+    if (state != State.RUNNING || !game_db.loaded || pending)
       return;
 
-    pending = true;
     response = Response.NONE;
     first_reply_ms = -1;
-    query_async.begin ();
-  }
-
-  private async void query_async () {
-    yield game_db.ensure_loaded ();
+    pending = true;
+    if (state != State.RUNNING)
+      return;
 
     try {
       protocol.query ();
@@ -135,7 +167,10 @@ public class Querier : Object {
   // The querier removes its source on destruction.
   private static uint start_timeout_timer (Querier querier) {
     unowned var owner = querier;
-    return Timeout.add (TIMEOUT_MS, () => owner.on_timeout ());
+    return Timeout.add (TIMEOUT_MS, () => {
+      var current = owner;
+      return current.on_timeout ();
+    });
   }
 
   private void on_address_resolved (string address) {
@@ -176,7 +211,7 @@ public class Querier : Object {
 
   private void on_data_received (uint8[] data) {
     // A protocol can still be fetching the player list after server info.
-    if (timeout_id == 0 && (pending || error != null))
+    if (timeout_id == 0 && (!online || pending || error != null))
       return;
 
     var elapsed = (get_monotonic_time () - query_time) / 1000;

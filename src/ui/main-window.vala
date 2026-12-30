@@ -54,6 +54,7 @@ class MainWindow : Adw.ApplicationWindow {
     main_paned.shrink_end_child = false;
 
     server_list_ctl.server_list = server_list;
+    server_list.removal_failed.connect (on_removal_failed);
   }
 
   class construct {
@@ -97,7 +98,13 @@ class MainWindow : Adw.ApplicationWindow {
       return;
     }
 
-    server_list.add (address);
+    if (server_list.add (address) == null)
+      show_error_dialog (this, _("Enter a server as host:port or host:port:query-port. Ports must be between 1 and 65535."));
+  }
+
+  private void on_removal_failed (Server server, Error err) {
+    var msg = _("Monitoring stopped, but the removal of “%s” could not be saved. Choose Remove again to retry.\n\n%s");
+    show_error_dialog (this, msg.printf (server.endpoint.address, err.message));
   }
 
   [GtkCallback]

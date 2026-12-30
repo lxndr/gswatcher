@@ -134,8 +134,10 @@ class UdpTransportManager : Object {
           recipients.add (transport);
         }
       }
-      foreach (var transport in recipients)
-        transport.data_received (data);
+      foreach (var transport in recipients) {
+        if (!transport.cancelled)
+          transport.data_received (data);
+      }
     } catch (Error err) {
       error (err);
     }

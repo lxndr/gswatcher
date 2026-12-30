@@ -23,7 +23,7 @@ static Regex address_re;
 Regex create_address_re () ensures (result != null) {
   if (address_re == null) {
     try {
-      address_re = new Regex ("^([a-z0-9\\.\\-]+):(\\d{1,5})(?::(\\d{1,5}))?$", RegexCompileFlags.CASELESS);
+      address_re = new Regex ("^([a-z0-9.\\-]+):([0-9]{1,5})(?::([0-9]{1,5}))?\\z", RegexCompileFlags.CASELESS);
     } catch (Error err) {
       log (Config.LOG_DOMAIN, LEVEL_CRITICAL, "failed to create Regex: %s", err.message);
     }
@@ -43,19 +43,15 @@ public bool parse_address (string address, out string host, out uint16 gport, ou
   if (!address_re.match (address, 0, out match_info))
     return false;
 
-  if (!match_info.matches ())
+  var game_port = uint.parse (match_info.fetch (2), 10);
+  var query = match_info.fetch (3);
+  var query_port = query == null || query == "" ? game_port : uint.parse (query, 10);
+  if (game_port == 0 || game_port > uint16.MAX || query_port == 0 || query_port > uint16.MAX)
     return false;
 
-  var p1 = match_info.fetch (1);
-  var p2 = match_info.fetch (2);
-  var p3 = match_info.fetch (3);
-
-  host = p1;
-  gport = qport = (uint16) uint.parse (p2, 10);
-
-  if (p3 != null && p3.length > 0)
-    qport = (uint16) uint.parse (p3, 10);
-
+  host = match_info.fetch (1);
+  gport = (uint16) game_port;
+  qport = (uint16) query_port;
   return true;
 }
 

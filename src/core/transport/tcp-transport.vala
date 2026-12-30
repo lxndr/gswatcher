@@ -28,6 +28,14 @@ class TcpTransport : NetTransport {
   }
 
   ~TcpTransport () {
+    cancel ();
+  }
+
+  public override void cancel () {
+    if (cancelled)
+      return;
+
+    base.cancel ();
     close_socket ();
   }
 
@@ -35,9 +43,11 @@ class TcpTransport : NetTransport {
     resolve.begin ((obj, res) => {
       try {
         resolve.end (res);
-        flush ();
+        if (!cancelled)
+          flush ();
       } catch (Error err) {
-        on_error (err);
+        if (!cancelled)
+          on_error (err);
       }
     });
   }
@@ -88,7 +98,11 @@ class TcpTransport : NetTransport {
   private static SocketSource watch_socket (TcpTransport transport, IOCondition condition) {
     unowned var owner = transport;
     var source = transport.socket.create_source (condition, transport.cancellable);
-    source.set_callback ((sock, cond) => owner.on_socket_event (sock, cond, condition == OUT));
+    source.set_callback ((sock, cond) => {
+      // A signal handler can close the session and drop its last reference.
+      var current = owner;
+      return current.on_socket_event (sock, cond, condition == OUT);
+    });
     source.attach ();
     return source;
   }
@@ -107,6 +121,9 @@ class TcpTransport : NetTransport {
   }
 
   public override void send (uint8[] data) {
+    if (cancelled)
+      return;
+
     output_buffer.append (data);
     flush ();
   }
@@ -124,12 +141,18 @@ class TcpTransport : NetTransport {
   }
 
   private bool on_socket_event (Socket socket, IOCondition cond, bool connecting) {
+    if (cancelled)
+      return Source.REMOVE;
+
     try {
       // A refused connection can report OUT, HUP and ERR together.
       // Read the socket's actual error before falling back to a generic one.
       if (connecting) {
         if (socket.check_connect_result ()) {
           connected ();
+          if (cancelled)
+            return Source.REMOVE;
+
           setup_socket_source (IN);
           flush ();
           return Source.REMOVE;

@@ -57,57 +57,51 @@ public class ServerWatcher : Object {
   }
 
   private void on_server_added (Server server) {
-    var online_change_handler_id = server.notify["online"].connect (() => on_online_change (server));
-    var num_players_handler_id = server.sinfo.notify["num-players"].connect (() => on_player_count_change (server));
-    var max_players_handler_id = server.sinfo.notify["max-players"].connect (() => on_player_count_change (server));
+    if (server_list.contains (server))
+      server_records.set (server, connect_server_signals (this, server));
+  }
 
-    var record = ServerWatcherRecord () {
-      online_change_handler_id = online_change_handler_id,
-      num_players_handler_id = num_players_handler_id,
-      max_players_handler_id = max_players_handler_id,
+  // The watcher owns the records and disconnects them on removal or destruction.
+  // The signal closures must not keep either object alive.
+  private static ServerWatcherRecord connect_server_signals (ServerWatcher watcher, Server server) {
+    unowned var owner = watcher;
+    unowned var target = server;
+    return ServerWatcherRecord () {
+      online_change_handler_id = server.notify["online"].connect (() => owner.on_online_change (target)),
+      num_players_handler_id = server.sinfo.notify["num-players"].connect (() => owner.on_player_count_change (target)),
+      max_players_handler_id = server.sinfo.notify["max-players"].connect (() => owner.on_player_count_change (target)),
       prev_has_slots = false,
       prev_online = UNKNOWN,
     };
-
-    server_records.set (server, record);
   }
 
   private void on_server_removed (Server server) {
     ServerWatcherRecord? record;
-    server_records.unset (server, out record);
-    disconnect_all_server_signals (server, record);
+    if (server_records.unset (server, out record))
+      disconnect_all_server_signals (server, record);
   }
 
   private void on_online_change (Server server) {
     var record = server_records.get (server);
-
-    // first online status change is skipped
-
-    if (server.online) {
-      if (record.prev_online == OFFLINE) {
-        online (server);
-      }
-    } else {
-      if (record.prev_online == ONLINE) {
-        offline (server);
-      }
-    }
-
+    var previous = record.prev_online;
     record.prev_online = server.online ? ServerOnlineStatus.ONLINE : ServerOnlineStatus.OFFLINE;
     server_records.set (server, record);
+
+    // Store state before notifying observers: a handler can remove the server.
+    if (server.online && previous == OFFLINE)
+      online (server);
+    else if (!server.online && previous == ONLINE)
+      offline (server);
   }
 
   private void on_player_count_change (Server server) {
     var record = server_records.get (server);
-
-    var has_slots = server.sinfo.num_players < server.sinfo.max_players;
-
-    if (!record.prev_has_slots && has_slots) {
-      player_slot_available (server);
-    }
-
-    record.prev_has_slots = has_slots;
+    var had_slots = record.prev_has_slots;
+    record.prev_has_slots = server.sinfo.num_players < server.sinfo.max_players;
     server_records.set (server, record);
+
+    if (!had_slots && record.prev_has_slots)
+      player_slot_available (server);
   }
 
   private void clear_server_records () {
@@ -117,7 +111,7 @@ public class ServerWatcher : Object {
       disconnect_all_server_signals (server, record);
     }
   }
-  
+
   private void disconnect_all_server_signals (Server server, ServerWatcherRecord record) {
     server.disconnect (record.online_change_handler_id);
     server.sinfo.disconnect (record.num_players_handler_id);

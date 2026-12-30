@@ -4,7 +4,7 @@ settings_schemas = files([
   'io.github.lxndr.gswatcher.Server.gschema.xml',
 ])
 
-gnome.compile_schemas(depend_files: settings_schemas, build_by_default: true)
+compiled_schemas = gnome.compile_schemas(depend_files: settings_schemas, build_by_default: true)
 
 install_data(
   settings_schemas,

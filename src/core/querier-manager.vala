@@ -28,7 +28,7 @@ public class QuerierManager : Object {
   public TransportRegistry transport_registry { get; construct; }
 
   private uint timer_source;
-  private Collection<unowned Querier> queriers;
+  private Set<Querier> queriers = new HashSet<Querier> ();
 
   public QuerierManager (ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db) {
     Object (
@@ -39,9 +39,7 @@ public class QuerierManager : Object {
   }
 
   construct {
-    queriers = new ConcurrentList<unowned Querier> ();
-
-    notify["update_interval"].connect (update_timer);
+    notify["update-interval"].connect (update_timer);
     notify["paused"].connect (update_timer);
     update_timer ();
   }
@@ -50,9 +48,8 @@ public class QuerierManager : Object {
     if (timer_source != 0)
       Source.remove (timer_source);
 
-    // A server may release its manager before its remaining detection probes.
     foreach (var querier in queriers)
-      querier.weak_unref ((WeakNotify) remove_querier);
+      querier.stop ();
   }
 
   public Querier create_querier (ServerEndpoint endpoint, string protocol_id) throws Error {
@@ -73,17 +70,22 @@ public class QuerierManager : Object {
     if (transport == null)
       throw new QuerierError.SETUP (_("The %s transport is unavailable for the %s query protocol."), protocol.info.transport, protocol.info.name);
 
-    var querier = new Querier (endpoint, protocol, transport, game_db);
-    querier.weak_ref ((WeakNotify) remove_querier);
-    queriers.add (querier);
-
-    update_timer ();
-    return querier;
+    return new Querier (endpoint, protocol, transport, game_db);
   }
 
-  private void remove_querier (Querier querier) {
-    queriers.remove (querier);
-    update_timer ();
+  public void register_querier (Querier querier) {
+    if (!queriers.add (querier))
+      return;
+
+    if (queriers.size == 1)
+      update_timer ();
+    querier.start ();
+  }
+
+  public void unregister_querier (Querier querier) {
+    if (queriers.remove (querier) && queriers.is_empty)
+      update_timer ();
+    querier.stop ();
   }
 
   private void update_timer () {
@@ -103,7 +105,8 @@ public class QuerierManager : Object {
   private static uint start_update_timer (QuerierManager manager) {
     unowned var owner = manager;
     return Timeout.add (manager.update_interval, () => {
-      owner.update_tick ();
+      var current = owner;
+      current.update_tick ();
       return Source.CONTINUE;
     });
   }
@@ -116,7 +119,8 @@ public class QuerierManager : Object {
         pending_endpoints.add (querier.endpoint);
     }
 
-    foreach (var querier in queriers) {
+    // A synchronous reply can unregister other probes during this round.
+    foreach (var querier in queriers.to_array ()) {
       if (pending_endpoints.contains (querier.endpoint))
         continue;
 

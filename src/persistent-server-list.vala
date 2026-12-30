@@ -24,6 +24,19 @@ class PersistentServerList : ServerList {
 
   private SettingsBackend settings_backend;
 
+  private const string[] SERVER_OPTIONS = {
+    "console-port",
+    "console-password",
+    "notify-server-online",
+    "notify-server-offline",
+    "notify-player-slot-available",
+    "favorite",
+  };
+  private const string[] INFO_KEYS = {
+    "game-id",
+    "server-name",
+  };
+
   public PersistentServerList (QuerierManager querier_manager, ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver) {
     Object (
       querier_manager : querier_manager,
@@ -39,20 +52,14 @@ class PersistentServerList : ServerList {
     settings_backend = SettingsBackend.keyfile_settings_backend_new (config_file, root_path, null);
   }
 
-  public override Server add (string name) {
-    var server = base.add (name);
-
+  protected override void prepare_server (Server server) {
     var path = root_path + server.endpoint.address + "/";
     var server_settings = new Settings.with_backend_and_path (@"$(Config.APPID).Server", settings_backend, path);
     server_settings.bind ("protocol-id", server, "protocol-id", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("game-id", server.sinfo, "game-id", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("server-name", server.sinfo, "server-name", DEFAULT | GET_NO_CHANGES);
-    server_settings.bind ("console-port", server, "console-port", DEFAULT);
-    server_settings.bind ("console-password", server, "console-password", DEFAULT);
-    server_settings.bind ("notify-server-online", server, "notify-server-online", DEFAULT);
-    server_settings.bind ("notify-server-offline", server, "notify-server-offline", DEFAULT);
-    server_settings.bind ("notify-player-slot-available", server, "notify-player-slot-available", DEFAULT);
-    server_settings.bind ("favorite", server, "favorite", DEFAULT);
+    foreach (var key in INFO_KEYS)
+      server_settings.bind (key, server.sinfo, key, DEFAULT | GET_NO_CHANGES);
+    foreach (var key in SERVER_OPTIONS)
+      server_settings.bind (key, server, key, DEFAULT);
 
     server_settings.bind_with_mapping (
       "console-command-history",
@@ -60,7 +67,7 @@ class PersistentServerList : ServerList {
       "console-command-history",
       DEFAULT | GET_NO_CHANGES,
       (value, variant, user_data) => {
-        var list = new Gee.ArrayList<string>.wrap (variant.get_strv (), (a, b) => a == b);
+        var list = new Gee.ArrayList<string>.wrap (variant.get_strv ());
         value.set_object (list);
         return true;
       },
@@ -71,17 +78,17 @@ class PersistentServerList : ServerList {
       null,
       null
     );
-
-    return server;
   }
 
-  public override void remove (Server server) {
-    try {
-      remove_name (server.endpoint.address);
-      base.remove (server);
-    } catch (Error err) {
-      log (Config.LOG_DOMAIN, LEVEL_WARNING, "failed to save server list to '%s': %s", config_file, err.message);
-    }
+  protected override void release_server (Server server) throws Error {
+    Settings.unbind (server, "protocol-id");
+    Settings.unbind (server, "console-command-history");
+    foreach (var key in INFO_KEYS)
+      Settings.unbind (server.sinfo, key);
+    foreach (var key in SERVER_OPTIONS)
+      Settings.unbind (server, key);
+
+    remove_name (server.endpoint.address);
   }
 
   public void reload () {
@@ -89,7 +96,8 @@ class PersistentServerList : ServerList {
       var names = get_names ();
 
       foreach (var name in names) {
-        add (name);
+        if (add (name) == null)
+          log (Config.LOG_DOMAIN, LEVEL_WARNING, "ignoring invalid server address '%s' in '%s'", name, config_file);
       }
     } catch (Error err) {
       log (Config.LOG_DOMAIN, LEVEL_WARNING, "failed to load server list from '%s': %s", config_file, err.message);
@@ -114,10 +122,19 @@ class PersistentServerList : ServerList {
   private void remove_name (string address) throws Error {
     // TODO: is there a better way to remove address besides directly editing ini file?
     var kf = new KeyFile ();
-    kf.load_from_file (config_file, KeyFileFlags.NONE);
-    if (kf.has_group (address))
+
+    try {
+      kf.load_from_file (config_file, KeyFileFlags.NONE);
+    } catch (FileError err) {
+      if (err.code == FileError.NOENT)
+        return;
+      throw err;
+    }
+
+    if (kf.has_group (address)) {
       kf.remove_group (address);
-    kf.save_to_file (config_file);
+      kf.save_to_file (config_file);
+    }
   }
 }
 

@@ -22,9 +22,15 @@ public class ServerEndpoint : Object {
   public string host;
   public uint16 gport;
   public uint16 qport;
+  public bool valid { get; private set; }
 
   public ServerEndpoint (string address) {
-    parse_address (address, out host, out gport, out qport);
+    valid = parse_address (address, out host, out gport, out qport);
+  }
+
+  public bool matches (ServerEndpoint other) {
+    // Keep the original host spelling for existing case-sensitive INI groups.
+    return gport == other.gport && qport == other.qport && host.ascii_casecmp (other.host) == 0;
   }
 
   public string address {

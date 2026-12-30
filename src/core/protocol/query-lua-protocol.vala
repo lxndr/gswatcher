@@ -78,6 +78,7 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
   }
 
   public void query () throws Error {
+    check_active ();
     send_queued = false;
     new GlobalRoutine (vm, "query")
       .exec ();
@@ -88,6 +89,7 @@ public class QueryLuaProtocol : LuaProtocol, QueryProtocol {
   }
 
   public override void process_response (uint8[] data) throws Error {
+    check_active ();
     try {
       new GlobalRoutine (vm, "process")
         .push_buffer (data)

@@ -105,6 +105,7 @@ private Querier make_querier (FakeTransport transport, string id = "test") {
   var db = new GameDb ();
   db.finish_loading ();
   var querier = new Querier (new ServerEndpoint ("test.example:27015"), new FakeProtocol (id), transport, db);
+  querier.start ();
   drain_context ();
   return querier;
 }
@@ -138,9 +139,9 @@ private Server make_server (string[] ids, out Gee.ArrayList<FakeTransport> probe
   var manager = new QuerierManager (protocols, transports, db);
   manager.paused = true;
   var server = new Server (new ServerEndpoint ("test.example:27015"), manager, protocols, transports, db, new NullLocationResolver ());
-  // The settings binding supplies the saved protocol just after construction.
   if (saved != null)
     server.set_property ("protocol-id", saved);
+  server.activate ();
   drain_context ();
   probes = created;
   return server;
@@ -148,6 +149,64 @@ private Server make_server (string[] ids, out Gee.ArrayList<FakeTransport> probe
 
 public static int main (string[] args) {
   Test.init (ref args);
+
+  Test.add_func ("/core/Querier/stop_before_database_ready", () => {
+    var transport = new FakeTransport ();
+    var db = new GameDb ();
+    var querier = new Querier (new ServerEndpoint ("test.example:27015"), new FakeProtocol ("test"), transport, db);
+    querier.start ();
+    querier.stop ();
+    var weak_querier = WeakRef (querier);
+    querier = null;
+    assert_null (weak_querier.get ());
+    db.finish_loading ();
+    drain_context ();
+    assert_cmpuint (transport.sends, EQ, 0);
+  });
+
+  Test.add_func ("/core/Querier/database_readiness", () => {
+    var db = new GameDb ();
+    var endpoint = new ServerEndpoint ("test.example:27015");
+    var discarded = new FakeTransport ();
+    var temporary = new Querier (endpoint, new FakeProtocol ("test"), discarded, db);
+    temporary.start ();
+    temporary = null;
+    var transport = new FakeTransport ();
+    var querier = new Querier (endpoint, new FakeProtocol ("test"), transport, db);
+    querier.start ();
+    querier.query ();
+    assert_cmpuint (transport.sends, EQ, 0);
+    db.finish_loading ();
+    drain_context ();
+    assert_cmpuint (discarded.sends, EQ, 0);
+    assert_cmpuint (transport.sends, EQ, 1);
+  });
+
+  Test.add_func ("/core/Querier/explicit_lifecycle", () => {
+    var db = new GameDb ();
+    db.finish_loading ();
+    var transport = new FakeTransport ();
+    var protocol = new FakeProtocol ("test");
+    var querier = new Querier (new ServerEndpoint ("test.example:27015"), protocol, transport, db);
+    drain_context ();
+    assert_cmpuint (transport.sends, EQ, 0);
+    querier.start ();
+    querier.start ();
+    assert_true (querier.pending);
+    assert_cmpuint (transport.sends, EQ, 1);
+    querier.stop ();
+    querier.stop ();
+    querier.query ();
+    transport.reply (CHALLENGE);
+    transport.reply (COMPLETE);
+    transport.error (new IOError.FAILED ("late error"));
+    protocol.data_send ({ 1 });
+    assert_true (transport.cancelled);
+    assert_false (querier.pending);
+    assert_false (querier.online);
+    assert_no_error (querier.error);
+    assert_cmpuint (transport.sends, EQ, 1);
+  });
 
   Test.add_func ("/core/Querier/resolution", () => {
     var transport = new FakeTransport ();
@@ -277,6 +336,8 @@ public static int main (string[] args) {
     probes[1].reply (COMPLETE);
     assert_nonnull (server.protocol_id);
     assert_true (server.online);
+    assert_true (probes[0].cancelled);
+    assert_false (probes[1].cancelled);
     probes[0].error (new IOError.FAILED ("late error"));
     assert_no_error (server.error);
     assert_cmpstr (server.sinfo.server_name, EQ, "Test server");
@@ -287,8 +348,8 @@ public static int main (string[] args) {
     var server = make_server ({ "first", "second" }, out probes, null, new ResolverError.NOT_FOUND ("unknown host"));
     assert_true (server.error is QuerierError.RESOLVING);
     probes[1].send_error = null;
-    server.querier_manager.update_interval = 10;
     server.querier_manager.paused = false;
+    server.querier_manager.update_interval = 10;
     var loop = new MainLoop ();
     Timeout.add (50, () => {
       loop.quit ();
@@ -320,6 +381,8 @@ public static int main (string[] args) {
     var incomplete = make_querier (partial);
     var processing = make_querier (broken);
     var resolving = make_querier (delayed);
+    var stopped = make_querier (new FakeTransport ());
+    stopped.stop ();
     silent.reply (COMPLETE);
     invalid.reply (COMPLETE);
     no_reply.query ();
@@ -351,6 +414,8 @@ public static int main (string[] args) {
     loop.run ();
 
     assert_cmpuint (silent.sends, EQ, 2);
+    assert_no_error (stopped.error);
+    assert_false (stopped.pending);
     assert_true (no_reply.error is QuerierError.TIMEOUT);
     assert_false (no_reply.online);
     assert_true (rejected.error is QuerierError.INVALID_RESPONSE);

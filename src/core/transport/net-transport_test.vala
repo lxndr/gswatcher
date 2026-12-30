@@ -48,6 +48,78 @@ private Error? send_probe (NetTransport transport) {
 public static int main (string[] args) {
   Test.init (ref args);
 
+  Test.add_func ("/core/transport/cancel-during-resolution", () => {
+    var manager = new UdpTransportManager ();
+    foreach (var tcp in new bool[] { false, true }) {
+      NetTransport transport = tcp
+        ? (NetTransport) new TcpTransport ("127.0.0.1", 27015)
+        : (NetTransport) new UdpTransport (manager, "127.0.0.1", 27015);
+      transport.data_sent.connect (() => assert_not_reached ());
+      transport.resolved.connect (() => assert_not_reached ());
+      transport.error.connect (() => assert_not_reached ());
+      transport.send ({ 42 });
+      transport.cancel ();
+      transport.cancel ();
+      transport.send ({ 43 });
+      var weak_transport = WeakRef (transport);
+      transport = null;
+      wait_until (() => weak_transport.get () == null);
+    }
+  });
+
+  Test.add_func ("/core/udp/cancel-keeps-shared-socket", () => {
+    try {
+      var listener = new Socket (IPV4, DATAGRAM, UDP);
+      listener.bind (new InetSocketAddress (new InetAddress.loopback (IPV4), 0), false);
+      var port = ((InetSocketAddress) listener.get_local_address ()).get_port ();
+      var manager = new UdpTransportManager ();
+      manager.local_port = 0;
+      var first = new UdpTransport (manager, "127.0.0.1", port);
+      var second = new UdpTransport (manager, "127.0.0.1", port);
+      assert_no_error (send_probe (first));
+      first.cancel ();
+      first.data_received.connect (() => assert_not_reached ());
+      first.error.connect (() => assert_not_reached ());
+      assert_no_error (send_probe (second));
+      listener.timeout = 1;
+      SocketAddress source;
+      var data = new uint8[1];
+      listener.receive_from (out source, data);
+      bool received = false;
+      second.data_received.connect (() => received = true);
+      listener.send_to (source, data);
+      wait_until (() => received);
+      manager.local_port = port;
+    } catch (IOError.PERMISSION_DENIED err) {
+      Test.skip (err.message);
+    } catch (Error err) {
+      assert_no_error (err);
+    }
+  });
+
+  Test.add_func ("/core/tcp/cancel-before-flush", () => {
+    try {
+      var listener = new Socket (IPV4, STREAM, TCP);
+      listener.bind (new InetSocketAddress (new InetAddress.loopback (IPV4), 0), false);
+      listener.listen ();
+      var port = ((InetSocketAddress) listener.get_local_address ()).get_port ();
+      var transport = new TcpTransport ("127.0.0.1", port);
+      transport.connected.connect ((sender) => ((NetTransport) sender).cancel ());
+      transport.error.connect (() => assert_not_reached ());
+      transport.data_sent.connect (() => assert_not_reached ());
+      transport.send ({ 42 });
+      wait_until (() => transport.cancelled);
+      listener.timeout = 1;
+      var peer = listener.accept ();
+      peer.timeout = 1;
+      assert_cmpint ((int) peer.receive (new uint8[1]), EQ, 0);
+    } catch (IOError.PERMISSION_DENIED err) {
+      Test.skip (err.message);
+    } catch (Error err) {
+      assert_no_error (err);
+    }
+  });
+
   Test.add_func ("/core/udp/local-port-in-use-and-rebind", () => {
     try {
       var listener = new Socket (IPV4, DATAGRAM, UDP);
@@ -103,9 +175,15 @@ public static int main (string[] args) {
       listener.bind (new InetSocketAddress (new InetAddress.loopback (IPV4), 0), false);
       var address = (InetSocketAddress) listener.get_local_address ();
       var transport = new TcpTransport ("127.0.0.1", address.get_port ());
-      // A bound socket refuses connections until it starts listening.
+      // Some platforms leave connects to a bound, non-listening socket pending.
+      // Close it so the first connection targets an unused loopback port.
+      listener.close ();
+      Test.message ("Waiting for a refused connection");
       assert_true (send_probe (transport) is IOError.CONNECTION_REFUSED);
+      listener = new Socket (IPV4, STREAM, TCP);
+      listener.bind (address, false);
       listener.listen ();
+      Test.message ("Retrying with a listener on the same port");
       assert_no_error (send_probe (transport));
       listener.timeout = 1;
       var peer = listener.accept ();

@@ -32,8 +32,16 @@ public abstract class NetTransport : Transport {
   protected Cancellable cancellable = new Cancellable ();
 
   ~NetTransport () {
-    if (cancellable != null && !cancellable.is_cancelled ())
-      cancellable.cancel ();
+    cancellable.cancel ();
+  }
+
+  internal bool cancelled {
+    get { return cancellable.is_cancelled (); }
+  }
+
+  // Cancellation is permanent. A new session gets a new transport.
+  public virtual void cancel () {
+    cancellable.cancel ();
   }
 
   public bool is_resolved {
@@ -45,10 +53,12 @@ public abstract class NetTransport : Transport {
   protected async void resolve () throws Error {
     var resolver = Resolver.get_default ();
     var addresses = yield resolver.lookup_by_name_async (host, cancellable);
+    cancellable.set_error_if_cancelled ();
 
     foreach (var address in addresses) {
       if (address.family == SocketFamily.IPV4) {
         saddr = new InetSocketAddress (address, port);
+        cancellable.set_error_if_cancelled ();
         resolved (address.to_string ());
         return;
       }

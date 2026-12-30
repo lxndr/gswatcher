@@ -27,6 +27,8 @@ public class Server : Object {
   public GameDb game_db { get; construct; }
   public GeoLocationResolver location_resolver { get; construct; }
 
+  private bool active;
+  private bool retired;
   private Gee.List<Querier> tmp_queriers = new Gee.ArrayList<Querier> ();
 
   public ServerEndpoint endpoint { get; construct set; }
@@ -36,10 +38,10 @@ public class Server : Object {
   public string? protocol_id { get; protected set; }
 
   // query
-  private Querier? _querier;
+  private Querier? querier;
   private Gee.List<Binding> querier_bindings = new Gee.ArrayList<Binding> ();
   public bool online { get; protected set; default = false; }
-  public Error? error { get; protected set; }
+  public Error? error { get; internal set; }
   public int64 ping { get; protected set; default = -1; }
   public ServerDetailsList details { get; construct set; }
   public ServerInfo sinfo { get; construct set; }
@@ -50,9 +52,10 @@ public class Server : Object {
   public uint16 console_port { get; set; default = 0; }
   public string console_password { get; set; default = ""; }
   public bool is_console_supported { get; private set; default = false; }
-  public ConsoleClient? _console_client;
+  private string? console_protocol;
+  private ConsoleClient? _console_client;
   public Gtk.TextBuffer? console_log_buffer { get; private set; }
-  public Gee.ArrayList<string>? console_command_history { get; set; }
+  public Gee.ArrayList<string> console_command_history { get; set; default = new Gee.ArrayList<string> (); }
 
   // notifications
   public bool notify_server_online { get; set; default = false; }
@@ -85,13 +88,6 @@ public class Server : Object {
     plist_fields = new ListStore (typeof (PlayerField));
     notify["console-port"].connect(on_console_options_changed);
     notify["console-password"].connect(on_console_options_changed);
-
-    // The async callback runs after PersistentServerList binds the saved
-    // protocol, even when the game database has already loaded.
-    game_db.ensure_loaded.begin ((obj, res) => {
-      game_db.ensure_loaded.end (res);
-      activate ();
-    });
   }
 
   public Server (ServerEndpoint endpoint, QuerierManager querier_manager, ProtocolRegistry protocol_registry, TransportRegistry transport_registry, GameDb game_db, GeoLocationResolver location_resolver) {
@@ -106,45 +102,39 @@ public class Server : Object {
   }
 
   ~Server () {
+    deactivate ();
     sinfo.notify["game-id"].disconnect(setup_console_feature);
     notify["console-port"].disconnect(on_console_options_changed);
     notify["console-password"].disconnect(on_console_options_changed);
-
-    querier = null;
-    console_client = null;
   }
 
-  private Querier? querier {
-    get {
-      return _querier;
-    }
-
-    set {
-      if (_querier != null) {
-        foreach (var binding in querier_bindings) {
-          binding.unbind ();
-        }
-        querier_bindings.clear ();
-      }
-
-      _querier = value;
-
-      if (_querier != null) {
-        querier_bindings.add_all_array ({
-          querier.bind_property ("ping", this, "ping", DEFAULT | SYNC_CREATE),
-          querier.bind_property ("error", this, "error", DEFAULT | SYNC_CREATE),
-          querier.bind_property ("online", this, "online", DEFAULT),
-        });
-      }
-    }
+  private void use_querier (Querier selected) {
+    querier = selected;
+    freeze_notify ();
+    querier_bindings.add_all_array ({
+      selected.bind_property ("ping", this, "ping", DEFAULT | SYNC_CREATE),
+      selected.bind_property ("error", this, "error", DEFAULT | SYNC_CREATE),
+      selected.bind_property ("online", this, "online", DEFAULT),
+    });
+    thaw_notify ();
   }
 
-  private void activate () {
+  public void activate () {
+    if (active || retired || !endpoint.valid)
+      return;
+
+    active = true;
+    setup_console_feature ();
+    if (!active)
+      return;
+
     Error? setup_error = null;
     if (protocol_id != null && protocol_id.length > 0) {
       try {
-        querier = setup_querier (endpoint, protocol_id);
-        setup_console_feature ();
+        var saved = setup_querier (endpoint, protocol_id);
+        use_querier (saved);
+        if (querier == saved)
+          querier_manager.register_querier (saved);
         return;
       } catch (Error err) {
         log (Config.LOG_DOMAIN, LEVEL_DEBUG, "could not use saved protocol '%s': %s", protocol_id, err.message);
@@ -168,10 +158,57 @@ public class Server : Object {
       }
     }
 
-    if (tmp_queriers.is_empty)
+    if (tmp_queriers.is_empty) {
       error = setup_error ?? new QuerierError.SETUP (_("No query protocols are available."));
-    else
-      update_detection_error ();
+      return;
+    }
+
+    // Install every probe before the first one can report a result.
+    foreach (var probe in tmp_queriers.to_array ()) {
+      if (!active || querier != null)
+        break;
+      querier_manager.register_querier (probe);
+    }
+  }
+
+  public void deactivate () {
+    if (!active)
+      return;
+
+    active = false;
+    console_client = null;
+    stop_probes ();
+    if (querier != null) {
+      foreach (var binding in querier_bindings)
+        binding.unbind ();
+      querier_bindings.clear ();
+      stop_querier (querier);
+      querier = null;
+    }
+  }
+
+  // Removal is final for this instance, even if deleting its settings needs a retry.
+  internal void retire () {
+    retired = true;
+    deactivate ();
+  }
+
+  private void stop_probes (Querier? selected = null) {
+    foreach (var probe in tmp_queriers) {
+      probe.notify["pending"].disconnect (update_detection_error);
+      if (probe != selected)
+        stop_querier (probe);
+    }
+    tmp_queriers.clear ();
+  }
+
+  private void stop_querier (Querier target) {
+    target.address_resolve.disconnect (on_address_resolve);
+    target.sinfo_update.disconnect (on_sinfo_update);
+    target.details_update.disconnect (on_details_update);
+    target.plist_fields_update.disconnect (on_plist_fields_updated);
+    target.plist_update.disconnect (on_plist_update);
+    querier_manager.unregister_querier (target);
   }
 
   private void update_detection_error () {
@@ -243,8 +280,12 @@ public class Server : Object {
     this.sinfo.private = sinfo.private;
     this.sinfo.secure = sinfo.secure;
 
-    if (this.querier == null)
-      on_protocol_detected (querier);
+    if (tmp_queriers.contains (querier)) {
+      stop_probes (querier);
+      use_querier (querier);
+      if (this.querier == querier)
+        protocol_id = querier.protocol.info.id;
+    }
   }
 
   private void on_plist_fields_updated (Gee.List<PlayerField> plist_fields) {
@@ -258,22 +299,6 @@ public class Server : Object {
     this.plist.apply (plist);
   }
 
-  private void on_protocol_detected (Querier querier) {
-    this.querier = querier;
-    this.protocol_id = querier.protocol.info.id;
-    foreach (var probe in tmp_queriers) {
-      probe.notify["pending"].disconnect (update_detection_error);
-      if (probe != querier) {
-        probe.address_resolve.disconnect (on_address_resolve);
-        probe.sinfo_update.disconnect (on_sinfo_update);
-        probe.details_update.disconnect (on_details_update);
-        probe.plist_fields_update.disconnect (on_plist_fields_updated);
-        probe.plist_update.disconnect (on_plist_update);
-      }
-    }
-    tmp_queriers.clear ();
-  }
-
   /*
    * Remote console
    */
@@ -284,15 +309,24 @@ public class Server : Object {
     }
 
     private set {
+      if (_console_client == value)
+        return;
+
+      bool interrupted = false;
       if (_console_client != null) {
+        interrupted = _console_client.awaiting_reply;
         console_client.connected.disconnect (on_console_connected);
         console_client.authenticated.disconnect (on_console_authenticated);
         console_client.disconnected.disconnect (on_console_disconnected);
         console_client.response_received.disconnect (on_console_response_received);
         console_client.error_occurred.disconnect (on_console_error_occurred);
+        console_client.close ();
       }
 
       _console_client = value;
+
+      if (interrupted && console_log_buffer != null)
+        log_to_console (_("The connection closed before a reply. Check whether the command ran before trying again."), "err");
 
       if (_console_client != null) {
         console_client.connected.connect (on_console_connected);
@@ -305,11 +339,19 @@ public class Server : Object {
   }
 
   private void setup_console_feature () {
+    if (!active)
+      return;
+
     var game_id = sinfo.game_id;
 
-    var console_protocol = (game_id != null && game_id.length > 0)
+    var protocol = (game_id != null && game_id.length > 0)
       ? game_db.get_feature_protocol (game_id, CONSOLE)
       : null;
+
+    if (protocol != console_protocol) {
+      console_client = null;
+      console_protocol = protocol;
+    }
 
     if (console_protocol == null) {
       is_console_supported = false;
@@ -317,15 +359,13 @@ public class Server : Object {
     } else {
       if (console_port <= 1024)
         console_port = endpoint.gport;
-      console_log_buffer = new Gtk.TextBuffer (console_log_buffer_tag_table);
-      console_command_history = new Gee.ArrayList<string> ((a, b) => a == b);
+      if (console_log_buffer == null)
+        console_log_buffer = new Gtk.TextBuffer (console_log_buffer_tag_table);
       is_console_supported = true;
     }
   }
 
   private void setup_console_client () {
-    var console_protocol = game_db.get_feature_protocol (sinfo.game_id, CONSOLE);
-
     try {
       var proto = protocol_registry.create (console_protocol) as ConsoleProtocol;
       if (proto == null)
@@ -380,14 +420,18 @@ public class Server : Object {
   }
 
   public void send_console_command (string cmd) {
+    if (!active || !is_console_supported)
+      return;
+
     if (console_client == null)
       setup_console_client ();
 
     if (console_client == null)
       return;
 
+    var client = console_client;
     log_to_console (cmd, "cmd");
-    console_client.exec_command (cmd);
+    client.exec_command (cmd);
 
     console_command_history.remove (cmd);
     console_command_history.add (cmd);

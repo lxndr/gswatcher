@@ -52,6 +52,9 @@ public interface Protocol : Object, Initable {
   public signal void data_send (uint8[] data);
 
   public abstract void process_response (uint8[] data) throws Error;
+
+  // Synchronous protocols have no deferred work to discard.
+  public virtual void cancel () {}
 }
 
 }

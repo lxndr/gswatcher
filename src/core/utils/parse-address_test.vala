@@ -37,6 +37,7 @@ public static int main (string[] args) {
   CorrectTableItem[] CORRECT_TABLE = {
     { name: "correct", addr: "awsm.tk:27011", host: "awsm.tk", gport: 27011, qport: 27011 },
     { name: "correct_with_qport", addr: "awsm.tk:27011:30000", host: "awsm.tk", gport: 27011, qport: 30000 },
+    { name: "port_limits", addr: "example.com:00001:65535", host: "example.com", gport: 1, qport: 65535 },
   };
 
   foreach (unowned var row in CORRECT_TABLE) {
@@ -54,6 +55,11 @@ public static int main (string[] args) {
 
   IncorrectTableItem[] INCORRECT_TABLE = {
     { name: "incorrect", addr: "awsm.tk" },
+    { name: "zero_port", addr: "example.com:0" },
+    { name: "zero_qport", addr: "example.com:27015:0" },
+    { name: "overflow_port", addr: "example.com:70000" },
+    { name: "overflow_qport", addr: "example.com:65535:65536" },
+    { name: "trailing_newline", addr: "example.com:27015\n" },
   };
 
   foreach (unowned var row in INCORRECT_TABLE) {

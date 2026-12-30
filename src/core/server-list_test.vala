@@ -116,6 +116,20 @@ public static int main (string[] args) {
     assert (server1 == server2);
   });
 
+  Test.add_func ("/core/ServerList/add()/normalized_address", () => {
+    var list = make_server_list ();
+    assert_null (list.add ("example.com"));
+    assert_null (list.add ("example.com:65536"));
+    assert_cmpuint (list.get_n_items (), EQ, 0);
+
+    var server = list.add ("example.com:01234");
+    assert_true (list.add ("EXAMPLE.COM:1234:1234") == server);
+    assert_true (list.find_by_address ("Example.com:1234") == server);
+    assert_cmpstr (server.endpoint.address, EQ, "example.com:1234");
+    assert_true (list.add ("example.com:1234:4321") != server);
+    assert_cmpuint (list.get_n_items (), EQ, 2);
+  });
+
   Test.add_func ("/core/ServerList/remove()", () => {
     var list = make_server_list ();
     var server = list.add ("localhost:27015");

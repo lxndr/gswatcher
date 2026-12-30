@@ -25,6 +25,36 @@ public static int main (string[] args) {
 
   Test.init (ref args, "isolate_dirs");
 
+  Test.add_func ("/core/protocol/query/cancel_pending_callbacks", () => {
+    string? path = null;
+    try {
+      path = write_protocol_script ("""
+        function query()
+          gsw.send("first")
+          gsw.sinfo({})
+          gsw.send("second")
+        end
+      """);
+      var protocol = new QueryLuaProtocol (path);
+      uint sends = 0;
+      protocol.data_send.connect ((sender, data) => {
+        sends++;
+        sender.cancel ();
+      });
+      protocol.sinfo_update.connect (() => assert_not_reached ());
+      protocol.query ();
+      while (MainContext.default ().iteration (false)) {}
+      assert_cmpuint (sends, EQ, 1);
+      protocol.cancel ();
+      assert_released ((owned) protocol);
+    } catch (Error err) {
+      assert_no_error (err);
+    } finally {
+      if (path != null)
+        FileUtils.remove (path);
+    }
+  });
+
   Test.add_func ("/core/protocol/query/no_packet", () => {
     string? path = null;
     try {

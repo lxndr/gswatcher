@@ -32,6 +32,15 @@ class UdpTransport : NetTransport {
   }
 
   ~UdpTransport () {
+    cancel ();
+  }
+
+  public override void cancel () {
+    if (cancelled)
+      return;
+
+    base.cancel ();
+    output_message = null;
     manager.socket_replaced.disconnect (on_socket_replaced);
     manager.unregister (this);
   }
@@ -45,9 +54,11 @@ class UdpTransport : NetTransport {
     resolve.begin ((obj, res) => {
       try {
         resolve.end (res);
-        flush ();
+        if (!cancelled)
+          flush ();
       } catch (Error err) {
-        on_error (err);
+        if (!cancelled)
+          on_error (err);
       }
     });
   }
@@ -63,6 +74,9 @@ class UdpTransport : NetTransport {
   }
 
   public override void send (uint8[] data) {
+    if (cancelled)
+      return;
+
     output_message = data;
     flush ();
   }

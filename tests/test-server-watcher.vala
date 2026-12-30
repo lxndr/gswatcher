@@ -62,11 +62,10 @@ public static int main (string[] args) {
     var watcher = new ServerWatcher (server_list);
     server_list.add ("server1.example.com:27015");
 
-    // cleanup checks
-    //  void *weak_watcher_ptr = &watcher;
-    //  watcher.add_weak_pointer (&weak_watcher_ptr);
-    //  watcher = null;
-    //  assert_null (weak_watcher_ptr);
+    var weak_watcher = WeakRef (watcher);
+    watcher = null;
+    assert_null (weak_watcher.get ());
+    assert_cmpuint (server_list.get_n_items (), EQ, 1);
   });
 
   // Test 3: Removing a server cleans up
@@ -78,16 +77,9 @@ public static int main (string[] args) {
     assert_nonnull (watcher);
     assert_nonnull (server);
 
-    // cleanup checks
-    //  void *weak_watcher_ptr = &watcher;
-    //  watcher.add_weak_pointer (&weak_watcher_ptr);
-    //  watcher = null;
-    //  assert_null (weak_watcher_ptr);
-
-    //  void *weak_server_ptr = &server;
-    //  server.add_weak_pointer (&weak_server_ptr);
-    //  server = null;
-    //  assert_null (weak_server_ptr);
+    var weak_server = WeakRef (server);
+    server = null;
+    assert_null (weak_server.get ());
   });
 
   // Test 4: First online change is ignored (initialization)

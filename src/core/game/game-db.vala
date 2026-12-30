@@ -41,7 +41,7 @@ public class GameDb : Object {
   // TtlCache does not ref values. The games map keeps the matches alive.
   private Gee.Map<string, TtlCache<ServerDetails, Game>> match_caches =
     new Gee.HashMap<string, TtlCache<ServerDetails, Game>> ();
-  private bool loaded;
+  internal bool loaded { get; private set; }
   private Gee.List<Waiter> waiters = new Gee.ArrayList<Waiter> ();
 
   /**

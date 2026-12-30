@@ -31,6 +31,7 @@ class Application : Adw.Application {
   private BuddyWatcher buddy_watcher;
   private Settings preferences;
   private Gtk.Window main_window;
+  private bool shutting_down;
 
   construct {
     add_main_option_entries ({
@@ -113,6 +114,8 @@ class Application : Adw.Application {
 
       game_db.ensure_loaded.begin ((obj2, res2) => {
         game_db.ensure_loaded.end (res2);
+        if (shutting_down)
+          return;
 
         var query_ids = new Gee.ArrayList<string> ();
         foreach (var desc in protocol_registry.list_by_feature (ProtocolFeature.QUERY))
@@ -121,6 +124,7 @@ class Application : Adw.Application {
         game_db.warn_missing_generics (query_ids);
 
         server_list.reload ();
+        server_list.start_monitoring ();
       });
     });
 
@@ -143,6 +147,12 @@ class Application : Adw.Application {
     };
 
     add_action_entries (action_entries, this);
+  }
+
+  public override void shutdown () {
+    shutting_down = true;
+    server_list.stop_monitoring ();
+    base.shutdown ();
   }
 
   private void activate_about (SimpleAction action, Variant? parameter) {
